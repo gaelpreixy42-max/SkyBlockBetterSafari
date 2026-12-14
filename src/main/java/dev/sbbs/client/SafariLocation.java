@@ -223,6 +223,16 @@ public final class SafariLocation {
 		return null;
 	}
 
+	/** Whether the sidebar is SkyBlock's, co-op and guest titles included. */
+	public static boolean inSkyBlock() {
+		Minecraft client = Minecraft.getInstance();
+		if (client.level == null) return false;
+		Objective objective = client.level.getScoreboard().getDisplayObjective(DisplaySlot.SIDEBAR);
+		if (objective == null) return false;
+		String title = strip(objective.getDisplayName().getString()).toUpperCase(java.util.Locale.ROOT);
+		return title.contains("SKYBLOCK") || title.contains("SKIBLOCK");
+	}
+
 	/** Sidebar lines with their formatting intact, top to bottom. */
 	public static List<String> sidebarLines() {
 		Minecraft client = Minecraft.getInstance();

@@ -11,16 +11,18 @@ Les règles de Modrinth (section 6, lues le 7 décembre 2026) :
 - aucune image créée ou dérivée d'une IA, **icône comprise** : n'utilise pas `logo-400.png`,
   dessine ton icône toi-même (ou laisse celle par défaut).
 
-Environ 57 % des lignes de code de SBBS se retrouvent dans Critter Mod ; le reste a été écrit
-avec Claude. C'est la modération de Modrinth qui jugera.
+En 2.0.0, environ 45 % des lignes de code de SBBS se retrouvent dans Critter Mod ; le reste, donc
+la majorité, a été écrit avec Claude. Au vu de la règle ci-dessus, Modrinth peut refuser le projet.
+Les images `textures/gui/slot.png` et `more.png` ont aussi été générées par des scripts écrits par
+Claude : redessine-les toi-même avant d'envoyer.
 
 ## Réglages du projet
 
 | Champ | Valeur |
 | --- | --- |
-| Name | `SkyBlock Better Stats` |
+| Name | `SkyBlock Better Stats (SBBS) for Hypixel SkyBlock` |
 | URL (slug) | `skyblock-better-safari` |
-| Summary | `Routes, a HUD, profit tracking and run statistics for the Critter Safari on Hypixel SkyBlock.` |
+| Summary | `Item list with recipes, smooth teleports and a Critter Safari companion for Hypixel SkyBlock.` |
 | Environment | Client uniquement |
 | Categories | Utility, Social, Economy |
 | License | MIT |
@@ -44,19 +46,22 @@ en *required*, **Mod Menu** en *optional*.
 
 | Fichier | Version number | Game version |
 | --- | --- | --- |
-| `sbbs-1.3.2+mc26.3.jar` | `1.3.2+mc26.3` | 26.3 |
-| `sbbs-1.3.2+mc26.2.jar` | `1.3.2+mc26.2` | 26.2 |
+| `sbbs-2.0.0+mc26.3.jar` | `2.0.0+mc26.3` | 26.3 |
+| `sbbs-2.0.0+mc26.2.jar` | `2.0.0+mc26.2` | 26.2 |
 
-Changelog, le même pour les trois :
+Changelog, le même pour les deux :
 
 ```markdown
-## 1.3.2
+## 2.0.0
+
+### Added
+- Item list with search bar, calculator, recipes and uses, favourites, sorting and filters.
+- Smooth teleports for the Aspect of the End, of the Void, of the Leech and Wither blades (on by default).
+- Settings in two tabs, with a search field and a Reset button per section.
 
 ### Changed
-- The **party finder is now on by default** for new settings. Nothing is sent to the mod's server unless you also join the SBBS chat. If you already had it off, it stays off.
-- The first time you are on Hypixel, a message asks once whether to join the SBBS chat, with a **[Join the chat]** link. Nothing is sent unless you click it; you can also join later with **Y**. `/sbbs chat join` does the same.
-
-Everything else is as in 1.3.1.
+- The mod is now called SkyBlock Better Stats (SBBS) for Hypixel SkyBlock.
+- With the item list on, the panel of Roughly Enough Items is hidden in inventories.
 ```
 
 ## Description
@@ -65,13 +70,26 @@ Tout ce qui suit la ligne ci-dessous.
 
 ---
 
-A client-side Fabric companion for the **Critter Safari** on Hypixel SkyBlock: guided routes, a clean HUD, profit tracking and statistics for your runs.
+A client-side Fabric mod for Hypixel SkyBlock: an item list with recipes and search, smooth teleports, and a full companion for the **Critter Safari** (guided routes, a clean HUD, profit tracking and run statistics).
 
 **Built on Critter Mod:** SBBS includes the features of [Critter Mod](https://github.com/MrCloudy2/critterMod), reworked and improved, and adds many of its own. Its commands are found under `/sbbs`.
 
 *Not affiliated with or endorsed by Hypixel, Mojang or Microsoft. Use it at your own risk and check Hypixel's rules on modifications.*
 
 ## Features
+
+**Item list (new in 2.0.0)**
+- The list of every SkyBlock item on the right of any inventory or chest, in SkyBlock. New items appear by themselves: the data is NEU-REPO's, checked every 30 minutes.
+- A search bar with the syntax NotEnoughUpdates players know (`aotv`, `ench po`, `|`, `&`, `!`, `title:`, `desc:`, `id:`), a calculator (`64*1.5k`), and a double click to dim the slots of your inventory that do not match.
+- Left click on an item opens its recipes, right click what it is used in, with a button to the wiki. **R**, **U** and **F** do recipes, uses and star for whatever the mouse is on.
+- Favourites, sorting by name, rarity or Bazaar price, filters, rarity colours and resource pack support.
+- While it is on, it replaces the panel of Roughly Enough Items in inventories.
+
+**Teleports (new in 2.0.0, on by default)**
+- The camera glides to where the Aspect of the End, of the Void or of the Leech, etherwarp or a Wither blade with Shadow Warp takes you. Only the picture moves: your position is the one the server sends. Each can be turned off.
+
+**Settings (new in 2.0.0)**
+- Two tabs, SkyBlock and Safari, a search field over every option, and a Reset button in each section.
 
 **Navigation**
 - Press **H** to get the shortest walking route along the Safari's paths to Hideyho's hiding places, the bells, floor drops, each biome, the Birdfeeder, the ritual or the gem podiums. **J** skips a spot.
@@ -128,6 +146,7 @@ A client-side Fabric companion for the **Critter Safari** on Hypixel SkyBlock: g
 | N | Show or hide marks |
 | Y | SBBS chat |
 | M | Safari map |
+| R / U / F | Recipes, uses, star (on an item, in an inventory) |
 
 `/sbbs help` lists all commands.
 
@@ -146,19 +165,21 @@ A client-side Fabric companion for the **Critter Safari** on Hypixel SkyBlock: g
 ## Good to know
 
 - The mod requests bazaar prices from Hypixel's public API (`api.hypixel.net`), and checks the latest release on GitHub (`api.github.com`) once per launch. Nothing about you is sent beyond what any request carries. The update check can be turned off in the options.
+- **Item list:** when it is shown, the mod asks GitHub (`api.github.com`) at most every 30 minutes whether NEU-REPO has changed, and downloads it from `github.com` when it has. Item head textures are loaded from Mojang by the game. Nothing about you is added.
 - **Online counter:** while on Hypixel, the mod sends its own server (`sbbs-online.gaelpreixy.workers.dev`, source in the `server` folder on GitHub) a random number made once and kept in `config/sbbs-id.txt`, every two minutes and when you open the options screen (and says when you leave), to count the players online, with the mod's version, so the creator can see which versions are in use. No name or account is sent. Turn it off with *Online counter* in the Display tab.
 - **Share armor with party** (only if you turn it on): in the Safari, with a party member who runs the mod, it sends the same server your account identifier (UUID) and what your armor looks like (item type, dye, head skin, trim, glint, SkyBlock item type and skin id; no names, enchantments or identifiers of your pieces). It checks it is really you with the certificate Mojang gives your game for chat signing; the private key and your account token never leave your computer. Armor is forgotten after 15 minutes. Anyone using this option could ask for it by your UUID, though the mod only asks about your party.
 - **SBBS chat** (only if you join it): it sends the same server your account identifier (UUID, proven with the same Mojang certificate), your Minecraft name and the lines you write, which every player in the chat can read. The last 200 lines, for at most 6 hours, are kept so that newcomers can catch up; names seen are kept 30 days so that the creator can give a tag or ban a player. Commands you type there are never sent. The creator reads the chat to moderate it. Leave from the chat screen or the options.
 - **Party finder, shared part** (only if you joined the chat and the option is on): it sends the adverts your game sees in your lobby's chat at the entrance (the advertiser's name, the seats and the goal only), and the party you list (goal, a note, seats left). Adverts are kept 2 minutes, a listed party until you remove it, leave or stop updating it.
-- Full details of what is sent, why and for how long: [privacy page](https://github.com/gaelpreixy42-max/.SkyBlock-Better-Safari/blob/main/PRIVACY.md).
+- Full details of what is sent, why and for how long: [privacy page](https://github.com/gaelpreixy42-max/.SkyBlock-Better-Safari/blob/v2/PRIVACY.md).
 - The creator, GaelPreixy, has a small animated `[SBBS]` badge and coloured name in the tab list, in chat and above their head. Only players with the mod see it.
 
 ## Credits
 
 - SBBS is a fork of **Critter Mod** by MrCloudy2 (MIT licence): https://github.com/MrCloudy2/critterMod. SBBS keeps the original's features, changes and improves them, and adds route navigation, the Hideyho finder, the critter tracker, profit tracking, a new HUD, new screens and themes.
 - Route data from [SkyHanni-REPO](https://github.com/hannibal002/SkyHanni-REPO) by hannibal2 (MIT licence). The Hideyho finder follows the idea of SkyHanni's.
-- Includes [MoulConfig](https://github.com/NotEnoughUpdates/MoulConfig) by the NotEnoughUpdates team (LGPL 3.0 or later).
+- Item and recipe data from [NEU-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) by Moulberry and contributors (MIT licence). The item list, search bar and teleport smoothing follow how [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates) behaves; the code was written for SBBS.
+- Includes [MoulConfig](https://github.com/NotEnoughUpdates/MoulConfig) by the NotEnoughUpdates contributors (LGPL 3.0 or later), with [LibNinePatch](https://github.com/juuxel/LibNinePatch) by Juuz (MPL 2.0).
 
-SBBS's changes to Critter Mod, and the text of this page, were written with an AI assistant (Claude).
+SBBS's changes to Critter Mod, its new features and the text of this page were written with an AI assistant (Claude).
 
 **Licence:** MIT

@@ -16,6 +16,7 @@ import io.github.notenoughupdates.moulconfig.annotations.ConfigEditorDropdown;
 import io.github.notenoughupdates.moulconfig.annotations.ConfigEditorSlider;
 import io.github.notenoughupdates.moulconfig.annotations.ConfigOption;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -26,10 +27,14 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.DoubleConsumer;
 
 /**
- * The options, as cards beside a sidebar.
+ * The options, in two tabs: SkyBlock as boxed categories and option rows, the Safari as
+ * cards beside a sidebar.
+ *
+ * <p>Typing in the box at the top lists the matching options of both tabs together.
  *
  * <p>Built from the annotations on {@link SbbsConfig}, so adding a setting there is
  * enough for it to appear here. MoulConfig still reads and writes the file.
@@ -56,10 +61,17 @@ public final class SettingsScreen extends Screen {
 	private record Entry(Object holder, Field field) {
 	}
 
-	private static int selected;
+	/** The categories of the SkyBlock tab, by their field in the config; the rest are the Safari's. */
+	private static final Set<String> SKYBLOCK = Set.of("itemList", "search", "items");
+	private static final String[] TABS = {"SkyBlock", "Safari"};
+
+	private static int tab;
+	private static final int SEARCH_WIDTH = 118;
+	private static final int[] CHOSEN = new int[2];
 
 	private final Screen parent;
-	private final List<Section> sections = new ArrayList<>();
+	private final List<Section> skyblock = new ArrayList<>();
+	private final List<Section> safari = new ArrayList<>();
 	private final List<Hit> hits = new ArrayList<>();
 	private Hit dragging;
 	private double scroll;
@@ -68,6 +80,13 @@ public final class SettingsScreen extends Screen {
 	private int top;
 	private int panelWidth;
 	private int panelHeight;
+	private int listTop;
+	private int listBottom;
+	/** The section whose reset has been clicked once, and until when a second click counts. */
+	private String resetAsked = "";
+	private long resetUntil;
+	private EditBox search;
+	private String query = "";
 
 	public SettingsScreen(Screen parent) {
 		super(Component.literal("SkyBlock Better Stats"));
@@ -82,7 +101,7 @@ public final class SettingsScreen extends Screen {
 			for (Field setting : holder.getClass().getFields()) {
 				if (setting.getAnnotation(ConfigOption.class) != null) entries.add(new Entry(holder, setting));
 			}
-			sections.add(new Section(category.name(), category.desc(), entries));
+			(SKYBLOCK.contains(field.getName()) ? skyblock : safari).add(new Section(category.name(), category.desc(), entries));
 		}
 		gatherHuds(config);
 	}
@@ -101,11 +120,11 @@ public final class SettingsScreen extends Screen {
 		add(huds, config.profit, "showTotal");
 		add(huds, config.objectives, "panel");
 		add(huds, config.display, "editPositions");
-		for (Section section : sections) {
+		for (Section section : safari) {
 			section.entries().removeIf(entry -> huds.stream().anyMatch(
 				hud -> hud.holder() == entry.holder() && hud.field().equals(entry.field())));
 		}
-		sections.add(0, new Section("HUDs", "Which panels are on screen", huds));
+		safari.add(0, new Section("HUDs", "Which panels are on screen", huds));
 	}
 
 	private static void add(List<Entry> into, Object holder, String name) {
@@ -118,10 +137,23 @@ public final class SettingsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		panelWidth = Math.min(440, width - 16);
+		panelWidth = Math.min(460, width - 16);
 		panelHeight = Math.min(300, height - 16);
 		left = (width - panelWidth) / 2;
 		top = (height - panelHeight) / 2;
+		int from = Math.max(left + panelWidth / 2 + 80, left + panelWidth - 8 - SEARCH_WIDTH);
+		search = new EditBox(font, from, top + 5, left + panelWidth - 8 - from, 16,
+			Component.literal("Search settings"));
+		search.setHint(Component.literal("Search…"));
+		search.setMaxLength(40);
+		search.setValue(query);
+		search.setResponder(text -> {
+			query = text;
+			scroll = 0;
+		});
+		// Not drawn with the other widgets: the card would cover it.
+		addWidget(search);
+		setInitialFocus(search);
 	}
 
 	@Override
@@ -130,47 +162,147 @@ public final class SettingsScreen extends Screen {
 		hits.clear();
 		Theme theme = Theme.current();
 		Draw.card(g, left, top, panelWidth, panelHeight, 0.96f);
-		if (!theme.panels()) Draw.round(g, left, top, panelWidth, panelHeight, 4, 0xE0101010);
+		if (!theme.panels()) Draw.round(g, left, top, panelWidth, panelHeight, 4, 0xFA101010);
 
 		g.text(font, Component.literal("§lSBBS §rOptions"), left + 10, top + 9, theme.accentAt(0));
-		Section section = sections.get(Math.min(selected, sections.size() - 1));
-		g.text(font, Component.literal(section.description()), left + SIDEBAR + 8, top + 9, theme.muted());
+		int tabX = left + panelWidth / 2 - 72;
+		for (int i = 0; i < TABS.length; i++) {
+			int index = i;
+			int x = tabX + i * 74;
+			boolean active = i == tab && query.isBlank();
+			boolean over = mouseX >= x && mouseX < x + 70 && mouseY >= top + 5 && mouseY < top + 21;
+			Draw.round(g, x, top + 5, 70, 16, 8, active ? theme.accent()
+				: Draw.alpha(theme.surface(), over ? 1f : 0.55f));
+			g.centeredText(font, Component.literal(TABS[i]), x + 35, top + 9, active ? 0xFF101018 : theme.text());
+			hits.add(new Hit(x, top + 5, 70, 16, mx -> {
+				tab = index;
+				scroll = 0;
+				search.setValue("");
+			}, false));
+		}
 		int online = OnlineCount.online();
 		if (online > 0) {
 			String text = "§a● §r" + online + " online";
-			g.text(font, Component.literal(text), left + panelWidth - 10 - font.width(text), top + 9, theme.text());
+			g.text(font, Component.literal(text), left + 80, top + 9, theme.text());
 		}
-		Draw.line(g, left + 8, top + HEADER - 3, panelWidth - 16, 1);
-
-		int y = top + HEADER + 4;
-		for (int i = 0; i < sections.size(); i++) {
-			int index = i;
-			boolean active = i == selected;
-			boolean over = mouseX >= left + 6 && mouseX < left + SIDEBAR && mouseY >= y && mouseY < y + 18;
-			if (active || over) {
-				Draw.round(g, left + 6, y, SIDEBAR - 6, 18, 4, Draw.alpha(theme.surface(), active ? 1f : 0.5f));
-			}
-			if (active) Draw.round(g, left + 8, y + 4, 2, 10, 1, theme.accent());
-			g.text(font, Component.literal(sections.get(i).name()), left + 14, y + 5,
-				active ? theme.text() : theme.muted());
-			hits.add(new Hit(left + 6, y, SIDEBAR - 6, 18, mx -> {
-				selected = index;
-				scroll = 0;
-			}, false));
-			y += 20;
+		search.extractRenderState(g, mouseX, mouseY, partialTick);
+		Draw.line(g, left + 8, top + HEADER - 2, panelWidth - 16, 1);
+		if (!query.isBlank()) {
+			results(g, mouseX, mouseY);
+			return;
 		}
 
-		int listLeft = left + SIDEBAR + 6;
-		int listTop = top + HEADER + 2;
-		int listWidth = panelWidth - SIDEBAR - 14;
-		int listBottom = top + panelHeight - 6;
+		List<Section> sections = tab == 0 ? skyblock : safari;
+		int chosen = Math.min(CHOSEN[tab], sections.size() - 1);
+		Section section = sections.get(chosen);
+		if (tab == 0) {
+			// Two boxes side by side, each with its own title.
+			box(g, "Categories", left + 6, top + HEADER + 2, SIDEBAR, panelHeight - HEADER - 8);
+			box(g, section.description(), left + SIDEBAR + 10, top + HEADER + 2,
+				panelWidth - SIDEBAR - 16, panelHeight - HEADER - 8);
+			listTop = top + HEADER + 20;
+		} else {
+			g.text(font, Component.literal(section.description()), left + SIDEBAR + 8, top + HEADER + 3, theme.muted());
+			listTop = top + HEADER + 15;
+		}
+		sidebar(g, sections, chosen, mouseX, mouseY);
+
+		int listLeft = left + SIDEBAR + (tab == 0 ? 14 : 6);
+		int listWidth = panelWidth - SIDEBAR - (tab == 0 ? 28 : 14);
+		listBottom = top + panelHeight - 27;
 		g.enableScissor(listLeft, listTop, listLeft + listWidth, listBottom);
 		int rowY = listTop + 2 - (int) scroll;
 		for (Entry entry : section.entries()) {
 			ConfigOption option = entry.field().getAnnotation(ConfigOption.class);
-			rowY = option(g, entry.holder(), entry.field(), option, listLeft, rowY, listWidth, mouseX, mouseY);
+			rowY = tab == 0
+				? row(g, entry.holder(), entry.field(), option, listLeft, rowY, listWidth, mouseX, mouseY)
+				: option(g, entry.holder(), entry.field(), option, listLeft, rowY, listWidth, mouseX, mouseY);
 		}
 		g.disableScissor();
+		scrollBar(g, rowY, listLeft, listWidth);
+		resetButton(g, section, mouseX, mouseY);
+	}
+
+	/** Bottom right: puts this section's options back as they came, on a second click. */
+	private void resetButton(GuiGraphicsExtractor g, Section section, int mouseX, int mouseY) {
+		Theme theme = Theme.current();
+		String key = tab + " " + section.name();
+		boolean asked = key.equals(resetAsked) && System.currentTimeMillis() < resetUntil;
+		String label = asked ? "Confirm reset?" : "Reset";
+		int w = font.width(label) + 16;
+		int x = left + panelWidth - (tab == 0 ? 14 : 8) - w;
+		int y = top + panelHeight - 24;
+		boolean over = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 15;
+		Draw.round(g, x, y, w, 15, 7, asked ? 0xFFFF5555 : Draw.alpha(theme.surface(), over ? 1f : 0.7f));
+		g.text(font, Component.literal(label), x + 8, y + 4, asked ? 0xFF101018 : theme.text());
+		hits.add(new Hit(x, y, w, 15, mx -> {
+			if (asked) reset(section);
+			resetAsked = asked ? "" : key;
+			resetUntil = System.currentTimeMillis() + 3000;
+		}, false));
+	}
+
+	private static void reset(Section section) {
+		SbbsConfig fresh = new SbbsConfig();
+		for (Entry entry : section.entries()) {
+			// A button does something rather than holding a value.
+			if (entry.field().getAnnotation(ConfigEditorButton.class) != null
+				|| entry.field().getAnnotation(ConfigEditorAccordion.class) != null) continue;
+			for (Field category : SbbsConfig.class.getFields()) {
+				if (category.getType() != entry.holder().getClass()) continue;
+				write(entry.field(), entry.holder(), read(entry.field(), read(category, fresh)));
+			}
+		}
+		ConfigManager.save();
+	}
+
+	/** Every option whose name, description or category holds all the words typed. */
+	private void results(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		Theme theme = Theme.current();
+		String[] words = query.toLowerCase(Locale.ROOT).trim().split("\\s+");
+		listTop = top + HEADER + 3;
+		int listLeft = left + 8;
+		int listWidth = panelWidth - 22;
+		listBottom = top + panelHeight - 9;
+		g.enableScissor(listLeft, listTop, listLeft + listWidth, listBottom);
+		int rowY = listTop + 2 - (int) scroll;
+		boolean found = false;
+		for (int t = 0; t < TABS.length; t++) {
+			for (Section section : t == 0 ? skyblock : safari) {
+				boolean titled = false;
+				for (Entry entry : section.entries()) {
+					ConfigOption option = entry.field().getAnnotation(ConfigOption.class);
+					if (entry.field().getAnnotation(ConfigEditorAccordion.class) != null
+						|| !matches(words, section.name() + " " + option.name() + " " + option.desc())) continue;
+					if (!titled) {
+						g.text(font, Component.literal(TABS[t] + " · " + section.name()), listLeft + 2, rowY + 4,
+							theme.accent());
+						rowY += 16;
+						titled = true;
+						found = true;
+					}
+					rowY = option(g, entry.holder(), entry.field(), option, listLeft, rowY, listWidth, mouseX, mouseY);
+				}
+			}
+		}
+		if (!found) {
+			g.centeredText(font, Component.literal("No setting matches"), left + panelWidth / 2, listTop + 20,
+				theme.muted());
+		}
+		g.disableScissor();
+		scrollBar(g, rowY, listLeft, listWidth);
+	}
+
+	private static boolean matches(String[] words, String text) {
+		String lower = text.toLowerCase(Locale.ROOT);
+		for (String word : words) {
+			if (!lower.contains(word)) return false;
+		}
+		return true;
+	}
+
+	private void scrollBar(GuiGraphicsExtractor g, int rowY, int listLeft, int listWidth) {
+		Theme theme = Theme.current();
 		maxScroll = Math.max(0, rowY + (int) scroll - listBottom);
 		scroll = Math.min(scroll, maxScroll);
 		if (maxScroll > 0) {
@@ -181,22 +313,92 @@ public final class SettingsScreen extends Screen {
 		}
 	}
 
-	/** Draws one setting's card and returns where the next one starts. */
+	private void box(GuiGraphicsExtractor g, String title, int x, int y, int w, int h) {
+		Theme theme = Theme.current();
+		Draw.round(g, x, y, w, h, 6, Draw.alpha(theme.bottom(), 0.6f));
+		Draw.round(g, x + 2, y + 2, w - 4, 13, 4, Draw.alpha(theme.surface(), 0.9f));
+		g.enableScissor(x + 4, y + 2, x + w - 4, y + 15);
+		g.centeredText(font, Component.literal(title), x + w / 2, y + 5, theme.accent());
+		g.disableScissor();
+	}
+
+	private void sidebar(GuiGraphicsExtractor g, List<Section> sections, int chosen, int mouseX, int mouseY) {
+		Theme theme = Theme.current();
+		boolean boxed = tab == 0;
+		int x = left + (boxed ? 9 : 6);
+		int w = SIDEBAR - 6;
+		int y = boxed ? top + HEADER + 21 : top + HEADER + 4;
+		for (int i = 0; i < sections.size(); i++) {
+			int index = i;
+			boolean active = i == chosen;
+			boolean over = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 18;
+			if (active || over) {
+				Draw.round(g, x, y, w, 18, 4, Draw.alpha(theme.surface(), active ? 1f : 0.5f));
+			}
+			Component name = Component.literal(sections.get(i).name());
+			int colour = active ? theme.text() : theme.muted();
+			if (boxed) {
+				g.centeredText(font, name, x + w / 2, y + 5, active ? theme.accent() : colour);
+			} else {
+				if (active) Draw.round(g, x + 2, y + 4, 2, 10, 1, theme.accent());
+				g.text(font, name, x + 8, y + 5, colour);
+			}
+			hits.add(new Hit(x, y, w, 18, mx -> {
+				CHOSEN[tab] = index;
+				scroll = 0;
+			}, false));
+			y += 20;
+		}
+	}
+
+	/** A SkyBlock option: its name over its control on the left, what it does on the right. */
+	private int row(GuiGraphicsExtractor g, Object holder, Field field, ConfigOption option,
+					int x, int y, int w, int mouseX, int mouseY) {
+		Theme theme = Theme.current();
+		if (field.getAnnotation(ConfigEditorAccordion.class) != null) {
+			int text = font.width(option.name());
+			int middle = x + w / 2;
+			Draw.line(g, x + 4, y + 9, w / 2 - text / 2 - 10, 1);
+			Draw.line(g, middle + text / 2 + 6, y + 9, w / 2 - text / 2 - 10, 1);
+			g.centeredText(font, Component.literal(option.name()), middle, y + 6, theme.accent());
+			return y + 20;
+		}
+		boolean colour = field.getAnnotation(ConfigEditorColour.class) != null;
+		int column = 112;
+		List<FormattedCharSequence> lines = font.split(Component.literal(option.desc().replace("\n", " ")),
+			w - column - 14);
+		int body = Math.max(38, 12 + lines.size() * 9);
+		int height = body + (colour ? 18 : 0);
+		boolean over = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + height;
+		Draw.round(g, x, y, w, height, 5, Draw.alpha(theme.surface(), over ? 0.75f : 0.45f));
+		Draw.round(g, x + column, y + 5, 1, body - 10, 0, Draw.alpha(theme.accent(), 0.5f));
+		g.centeredText(font, Component.literal(option.name()), x + column / 2, y + (colour ? body / 2 - 4 : 6),
+			theme.text());
+		int textY = y + (body - lines.size() * 9) / 2 + 1;
+		for (int i = 0; i < lines.size(); i++) {
+			g.text(font, lines.get(i), x + column + 8, textY + i * 9, theme.muted());
+		}
+		if (colour) {
+			swatches(g, holder, field, x + (w - (SWATCHES.length * 15 + 10)) / 2, y + height - 15);
+		} else {
+			int width = field.getAnnotation(ConfigEditorBoolean.class) != null ? 24
+				: field.getAnnotation(ConfigEditorButton.class) != null ? 60 : 96;
+			control(g, holder, field, x + (column + width) / 2, y + body - 12, x, y, w, height);
+		}
+		return y + height + 4;
+	}
+
+	/** Draws one Safari setting's card and returns where the next one starts. */
 	private int option(GuiGraphicsExtractor g, Object holder, Field field, ConfigOption option,
 					   int x, int y, int w, int mouseX, int mouseY) {
 		Theme theme = Theme.current();
-		String key = holder.getClass().getSimpleName() + field.getName();
 		if (field.getAnnotation(ConfigEditorAccordion.class) != null) {
 			g.text(font, Component.literal(option.name()), x + 2, y + 5, theme.accent());
 			return y + 19;
 		}
 
 		boolean toggle = field.getAnnotation(ConfigEditorBoolean.class) != null;
-		ConfigEditorDropdown dropdown = field.getAnnotation(ConfigEditorDropdown.class);
-		ConfigEditorSlider slider = field.getAnnotation(ConfigEditorSlider.class);
 		boolean colour = field.getAnnotation(ConfigEditorColour.class) != null;
-		ConfigEditorButton button = field.getAnnotation(ConfigEditorButton.class);
-
 		int control = toggle ? 24 : colour ? 0 : 100;
 		List<FormattedCharSequence> lines = option.desc().isEmpty() ? List.of()
 			: font.split(Component.literal(option.desc().replace("\n", " ")), w - 20 - control);
@@ -208,16 +410,32 @@ public final class SettingsScreen extends Screen {
 		for (int i = 0; i < lines.size(); i++) {
 			g.text(font, lines.get(i), x + 8, y + 17 + i * 9, theme.muted());
 		}
+		if (colour) {
+			swatches(g, holder, field, x + 8, y + height - 16);
+		} else {
+			control(g, holder, field, x + w - 8, y + height / 2, x, y, w, height);
+		}
+		return y + height + 4;
+	}
 
-		int right = x + w - 8;
-		if (toggle) {
+	/**
+	 * Draws the switch, list, slider or button ending at {@code right}, centred on {@code middle}.
+	 * A switch is flipped by a click anywhere on its card.
+	 */
+	private void control(GuiGraphicsExtractor g, Object holder, Field field, int right, int middle,
+						 int x, int y, int w, int height) {
+		Theme theme = Theme.current();
+		ConfigEditorDropdown dropdown = field.getAnnotation(ConfigEditorDropdown.class);
+		ConfigEditorSlider slider = field.getAnnotation(ConfigEditorSlider.class);
+		ConfigEditorButton button = field.getAnnotation(ConfigEditorButton.class);
+		if (field.getAnnotation(ConfigEditorBoolean.class) != null) {
 			boolean on = (Boolean) read(field, holder);
-			Draw.toggle(g, key, right - 24, y + (height - 12) / 2, on);
+			Draw.toggle(g, holder.getClass().getSimpleName() + field.getName(), right - 24, middle - 6, on);
 			hit(x, y, w, height, mx -> write(field, holder, !on), false);
 		} else if (dropdown != null) {
 			String[] values = dropdown.values();
 			int index = Math.clamp((Integer) read(field, holder), 0, values.length - 1);
-			int by = y + (height - 14) / 2;
+			int by = middle - 7;
 			Draw.round(g, right - 96, by, 96, 14, 7, Draw.alpha(theme.bottom(), 0.95f));
 			g.text(font, Component.literal("<"), right - 91, by + 3, theme.accent());
 			g.text(font, Component.literal(">"), right - 10, by + 3, theme.accent());
@@ -228,11 +446,11 @@ public final class SettingsScreen extends Screen {
 			hit(right - 96, by, 96, 14, mx -> write(field, holder,
 				Math.floorMod(index + (mx < right - 48 ? -1 : 1), values.length)), false);
 		} else if (slider != null) {
-			float value = (Float) read(field, holder);
+			float value = ((Number) read(field, holder)).floatValue();
 			float min = slider.minValue();
 			float max = slider.maxValue();
 			float t = Math.clamp((value - min) / (max - min), 0f, 1f);
-			int by = y + (height - 4) / 2 + 4;
+			int by = middle + 2;
 			String shown = value == Math.rint(value) ? String.valueOf((int) value)
 				: String.format(Locale.ENGLISH, "%.2f", value);
 			g.text(font, Component.literal(shown), right - font.width(shown), by - 12, theme.text());
@@ -242,18 +460,16 @@ public final class SettingsScreen extends Screen {
 			hit(right - 100, by - 6, 104, 16, mx -> {
 				float at = (float) Math.clamp((mx - (right - 96)) / 96.0, 0, 1);
 				float step = slider.minStep();
-				float next = min + Math.round(at * (max - min) / step) * step;
-				write(field, holder, Math.clamp(next, min, max));
+				float next = Math.clamp(min + Math.round(at * (max - min) / step) * step, min, max);
+				// Some settings are whole numbers rather than floats.
+				write(field, holder, field.getType() == int.class ? (Object) Math.round(next) : (Object) next);
 			}, true);
-		} else if (colour) {
-			swatches(g, holder, field, x + 8, y + height - 16);
 		} else if (button != null) {
-			int by = y + (height - 16) / 2;
+			int by = middle - 8;
 			Draw.round(g, right - 60, by, 60, 16, 8, theme.accent());
 			g.centeredText(font, Component.literal(button.buttonText()), right - 30, by + 4, 0xFF101018);
 			hit(right - 60, by, 60, 16, mx -> ConfigManager.get().executeRunnable(button.runnableId()), false);
 		}
-		return y + height + 4;
 	}
 
 	/** A row of preset colours, and a last one that cycles. */
@@ -276,8 +492,8 @@ public final class SettingsScreen extends Screen {
 
 	/** Registers something clickable inside the scrolling list, clipped to what shows. */
 	private void hit(int x, int y, int w, int h, DoubleConsumer action, boolean drag) {
-		int from = Math.max(y, top + HEADER + 2);
-		int to = Math.min(y + h, top + panelHeight - 6);
+		int from = Math.max(y, listTop);
+		int to = Math.min(y + h, listBottom);
 		if (to > from) hits.add(new Hit(x, from, w, to - from, action, drag));
 	}
 
@@ -315,7 +531,9 @@ public final class SettingsScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		if (event.key() == InputConstants.KEY_ESCAPE) {
-			onClose();
+			// The first press empties the search, the next one leaves.
+			if (query.isEmpty()) onClose();
+			else search.setValue("");
 			return true;
 		}
 		return super.keyPressed(event);

@@ -1,7 +1,7 @@
-# SkyBlock Better Stats (SBBS)
+# SkyBlock Better Stats (SBBS) for Hypixel SkyBlock
 
-A client-side Fabric mod for Hypixel SkyBlock's **Critter Safari**, for Minecraft **26.3**
-and **26.2**.
+A client-side Fabric mod for Hypixel SkyBlock, for Minecraft **26.3** and **26.2**: an item list
+with recipes and search, smooth teleports, and a full companion for the **Critter Safari**.
 
 Built on [Critter Mod](https://github.com/MrCloudy2/critterMod): it includes that mod's features, reworked and
 improved, and adds many of its own.
@@ -30,6 +30,9 @@ What the mod sends, and why: [PRIVACY.md](PRIVACY.md). MIT licence (see [LICENSE
 
 ## What it does
 
+- **Item list** on the right of any inventory, with a search bar and calculator; left click shows recipes, right click uses (**R**, **U**, **F** on any item)
+- **Smooth teleports** (on by default, each can be turned off): Aspect of the End, of the Void, of the Leech, etherwarp and Wither blades
+- Settings in two tabs (SkyBlock, Safari), with search and a Reset button per section
 - **Navigation** (**H**): routes along the Safari's paths to Hideyho's hiding places, the bells,
   floor drops, each biome, the Birdfeeder, the ritual and the gem podiums. **J** skips a spot
 - **Safari map** (**M**): the paths seen from above with your position; click a spot to be led there
@@ -67,7 +70,11 @@ Hideyho finders.
 Full notices in [CREDITS.md](CREDITS.md).
 
 - Tracking code from [Critter Mod](https://github.com/MrCloudy2/critterMod) by MrCloudy2 (MIT)
-- MoulConfig by the NotEnoughUpdates team (LGPL 3.0 or later), included in the jar
+- Item and recipe data from [NEU-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) (MIT, Moulberry
+  and contributors), downloaded from GitHub while you play; the item list and teleport smoothing follow how
+  NotEnoughUpdates behaves, written afresh
+- MoulConfig by the NotEnoughUpdates contributors (LGPL 3.0 or later, texts in [licenses](licenses)), included in
+  the jar with LibNinePatch by Juuz (MPL 2.0)
 - Route data from [SkyHanni-REPO](https://github.com/hannibal002/SkyHanni-REPO) (MIT, hannibal2),
   licence in `assets/sbbs/skyhanni-repo-LICENSE.txt`
 - The Hideyho finder follows the idea of SkyHanni's, written afresh

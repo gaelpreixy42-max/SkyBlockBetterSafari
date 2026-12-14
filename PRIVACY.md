@@ -1,7 +1,7 @@
 # Privacy
 
-What SkyBlock Better Stats (SBBS) sends, to whom, why and for how long. Applies from
-version 1.3.0 (the chat is new in it; the rest is as in 1.2.2).
+What SkyBlock Better Stats (SBBS) sends, to whom, why and for how long. Applies to version
+2.0.0, which adds the item list to what 1.3.x did.
 
 The mod's own server is run by **GaelPreixy**, the creator of SBBS, at
 `sbbs-online.gaelpreixy.workers.dev`, hosted by Cloudflare. Its whole code is in the
@@ -101,6 +101,11 @@ may do so outside your country.
 - `api.hypixel.net`, for bazaar prices (turn off **Track shard value** in the Profit tab).
 - `api.github.com`, once per launch, to look for a newer version (can be turned off in the
   Alerts tab).
+
+- `api.github.com` and `github.com`, for the item list: whether NEU-REPO has changed, at most
+  every 30 minutes while the list or the search bar is shown, and its download when it has (turn
+  off **Item list** and **Search bar**). Item head textures are loaded from Mojang by the game,
+  and a wiki page opens in your browser only if you click for it.
 
 Nothing about you is added to those requests.
 

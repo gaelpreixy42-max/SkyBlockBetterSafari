@@ -105,4 +105,6 @@ tasks.register('replayLogs', JavaExec) {
 tasks.named('jar') {
 	from('LICENSE') { rename { 'LICENSE_sbbs' } }
 	from('CREDITS.md') { rename { 'CREDITS_sbbs.md' } }
+	// MoulConfig's licence, which its own jar does not carry.
+	from('licenses') { into('META-INF/licenses') }
 }

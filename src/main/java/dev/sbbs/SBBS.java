@@ -125,6 +125,7 @@ public class SBBS implements ClientModInitializer {
 		ClientTickEvents.START_CLIENT_TICK.register(client -> ArmorCosmetic.release());
 
 		dev.sbbs.client.SmoothTeleport.register();
+		dev.sbbs.client.items.ItemListOverlay.register();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			// First, and only here: everything below asks it where the player is.
 			SafariLocation.tick();

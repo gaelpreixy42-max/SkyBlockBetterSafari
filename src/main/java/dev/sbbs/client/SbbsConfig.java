@@ -154,7 +154,15 @@ public class SbbsConfig extends Config {
 	@Expose
 	public CosmeticConfig cosmetic = new CosmeticConfig();
 
-	@Category(name = "Items", desc = "How SkyBlock items look and feel")
+	@Category(name = "Item list", desc = "Every SkyBlock item beside your inventory")
+	@Expose
+	public ItemListConfig itemList = new ItemListConfig();
+
+	@Category(name = "Search bar", desc = "Find items, search your inventory, do sums")
+	@Expose
+	public SearchConfig search = new SearchConfig();
+
+	@Category(name = "Item effects", desc = "How SkyBlock items look and feel")
 	@Expose
 	public ItemsConfig items = new ItemsConfig();
 
@@ -967,20 +975,148 @@ public class SbbsConfig extends Config {
 		public boolean panel = true;
 	}
 
+	public static class ItemListConfig {
+
+		@ConfigOption(name = "General", desc = "")
+		@ConfigEditorAccordion(id = 1)
+		public boolean heading1 = false;
+
+		@ConfigOption(name = "Item list", desc = "The list of every SkyBlock item, on the right of any inventory or chest.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean enabled = true;
+
+		@ConfigOption(name = "Only on SkyBlock", desc = "Show it only while you are in SkyBlock. Off, it is there anywhere.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean onlySkyBlock = true;
+
+		@ConfigOption(name = "Open arrow", desc = "Pointing at the arrow on the right edge opens the list. Clicking it closes the list.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean handle = true;
+
+		@ConfigOption(name = "Keep open", desc = "Leave the list open after the inventory is closed.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean keepOpen = false;
+
+		@ConfigOption(name = "Open when searching", desc = "Open the list when you type in the search bar.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean openWhenSearching = true;
+
+		@ConfigOption(name = "Look", desc = "")
+		@ConfigEditorAccordion(id = 2)
+		public boolean heading2 = false;
+
+		@ConfigOption(name = "List width", desc = "How wide the list is. The number of columns follows the size of your screen.")
+		@ConfigEditorSlider(minValue = 0.5f, maxValue = 1.5f, minStep = 0.05f)
+		@Expose
+		public float widthScale = 1f;
+
+		@ConfigOption(name = "Panel opacity", desc = "How solid the panel behind the items is, in percent.")
+		@ConfigEditorSlider(minValue = 20f, maxValue = 100f, minStep = 5f)
+		@Expose
+		public float opacity = 100f;
+
+		@ConfigOption(name = "Rarity colours", desc = "Tint each item by its rarity.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean rarityColours = true;
+
+		@ConfigOption(name = "Star colour", desc = "The mark on your starred items.")
+		@ConfigEditorColour
+		@Expose
+		public String starColour = ChromaColour.Companion.special(0, 255, 0xFF, 0xCC, 0x22);
+
+		@ConfigOption(name = "Contents", desc = "")
+		@ConfigEditorAccordion(id = 3)
+		public boolean heading3 = false;
+
+		@ConfigOption(name = "Vanilla items", desc = "Also list plain Minecraft items.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean vanillaItems = true;
+
+		@ConfigOption(name = "Always show monsters", desc = "List monsters and people among the items, not only under Mobs.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean monsters = false;
+
+		@ConfigOption(name = "Bazaar price", desc = "Add the Bazaar price under an item's description.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean priceLine = false;
+
+		/** SkyBlock ids of the starred items. */
+		@Expose
+		public java.util.List<String> favourites = new java.util.ArrayList<>();
+
+		/** The order and the filter last picked at the foot of the list. */
+		@Expose
+		public int order = 0;
+		@Expose
+		public int filter = 0;
+		@Expose
+		public java.util.List<Boolean> ascending = new java.util.ArrayList<>(java.util.List.of(true, true, true));
+	}
+
+	public static class SearchConfig {
+
+		@ConfigOption(name = "Search bar", desc = "A search field at the foot of the screen. Right click on it empties it.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean enabled = true;
+
+		@ConfigOption(name = "Width", desc = "How wide the search bar is.")
+		@ConfigEditorSlider(minValue = 100f, maxValue = 300f, minStep = 10f)
+		@Expose
+		public float width = 200f;
+
+		@ConfigOption(name = "Ctrl+F searches", desc = "Ctrl+F in an inventory starts typing in the search bar.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean ctrlF = true;
+
+		@ConfigOption(name = "Search my inventory", desc = "Double click the search bar to dim every slot that does not match.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean inventory = true;
+
+		@ConfigOption(name = "Calculator", desc = "Type a sum such as 64*1.5k; Enter puts the result in the bar.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean calculator = true;
+
+		@ConfigOption(name = "Copy the result", desc = "Enter also copies the result of a sum to the clipboard.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean copyResult = true;
+
+	}
+
 	public static class ItemsConfig {
 
-		@ConfigOption(
-			name = "Smooth teleport",
-			desc = "Aspect of the End, Aspect of the Void, Leech and Wither blades: the view glides to where you land instead of jumping.\n" +
-				"§7Only the picture, and only once the server has moved you. First person only.")
+		@ConfigOption(name = "Smooth AOTE", desc = "Glide to your destination with the Aspect of the End, of the Void or of the Leech, etherwarp included.")
 		@ConfigEditorBoolean
 		@Expose
 		public boolean smoothTeleport = true;
 
-		@ConfigOption(name = "Glide time (ms)", desc = "How long the view takes to arrive.")
-		@ConfigEditorSlider(minValue = 50f, maxValue = 500f, minStep = 10f)
+		@ConfigOption(name = "Smooth Hyperion", desc = "Glide with a Hyperion or other Wither blade that carries Shadow Warp.")
+		@ConfigEditorBoolean
 		@Expose
-		public int smoothTeleportMillis = 150;
+		public boolean smoothWither = true;
+
+		@ConfigOption(name = "Teleport glide time", desc = "How long a teleport takes to glide, in milliseconds. 0 turns it off.")
+		@ConfigEditorSlider(minValue = 0f, maxValue = 500f, minStep = 25f)
+		@Expose
+		public int smoothTeleportMillis = 125;
+
+		@ConfigOption(name = "Etherwarp glide time", desc = "The same for an etherwarp.")
+		@ConfigEditorSlider(minValue = 0f, maxValue = 500f, minStep = 25f)
+		@Expose
+		public int etherwarpMillis = 50;
 	}
 
 	public static class CosmeticConfig {

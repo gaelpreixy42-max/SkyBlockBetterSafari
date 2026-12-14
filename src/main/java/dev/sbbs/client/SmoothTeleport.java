@@ -3,6 +3,7 @@ package dev.sbbs.client;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -14,7 +15,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Set;
 
 /**
- * Turns the jump of a SkyBlock teleport item into a short glide of the view.
+ * Turns the jump of a SkyBlock teleport item into a short glide of the view, timed and
+ * triggered as NotEnoughUpdates does it.
  *
  * <p>Only the picture is affected, and only after the server has moved the player: nothing is
  * predicted, nothing is sent, and the player is already where Hypixel put them while the view
@@ -22,21 +24,24 @@ import java.util.Set;
  */
 public final class SmoothTeleport {
 
-	private static final Set<String> ITEMS = Set.of(
+	private static final Set<String> ASPECTS = Set.of(
 		"ASPECT_OF_THE_END", "ASPECT_OF_THE_VOID",
-		"ASPECT_OF_THE_LEECH_1", "ASPECT_OF_THE_LEECH_2", "ASPECT_OF_THE_LEECH_3",
-		"HYPERION", "VALKYRIE", "SCYLLA", "ASTRAEA", "NECRON_BLADE");
+		"ASPECT_OF_THE_LEECH_1", "ASPECT_OF_THE_LEECH_2", "ASPECT_OF_THE_LEECH_3");
+	private static final Set<String> WITHER_BLADES = Set.of("HYPERION", "VALKYRIE", "SCYLLA", "ASTRAEA");
 
 	/** A move from the server this long after using an item is taken to be its doing. */
-	private static final long ANSWER_MILLIS = 1500;
+	private static final long ANSWER_MILLIS = 1000;
 	/** Further than any of these items reaches: a warp to somewhere else, which should not glide. */
 	private static final double MAX_BLOCKS = 75;
 
 	private static long usedAt;
+	/** How long one teleport with the item last used takes to glide. */
+	private static int perTeleport;
 	private static Vec3 before;
-	/** From where the player now is back to where the view was when the glide began. */
+	/** From where the player now is to where the view still is. */
 	private static Vec3 offset = Vec3.ZERO;
-	private static long startedAt;
+	private static long millisLeft;
+	private static long movedAt;
 
 	private SmoothTeleport() {
 	}
@@ -53,14 +58,27 @@ public final class SmoothTeleport {
 	}
 
 	private static void used(Player player, InteractionHand hand) {
-		if (hand == InteractionHand.MAIN_HAND && ITEMS.contains(skyblockId(player.getItemInHand(hand)))) {
-			usedAt = System.currentTimeMillis();
-		}
-	}
+		if (hand != InteractionHand.MAIN_HAND) return;
+		SbbsConfig.ItemsConfig config = ConfigManager.get().items;
+		ItemStack stack = player.getItemInHand(hand);
+		CustomData custom = stack.get(DataComponents.CUSTOM_DATA);
+		if (custom == null) return;
+		var data = custom.copyTag();
+		String id = data.getStringOr("id", "");
 
-	private static String skyblockId(ItemStack stack) {
-		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-		return data == null ? "" : data.copyTag().getStringOr("id", "");
+		boolean aspect = ASPECTS.contains(id);
+		boolean etherwarp = player.isShiftKeyDown()
+			&& (id.equals("ETHERWARP_CONDUIT") || aspect && data.getIntOr("ethermerge", 0) == 1);
+		// A Wither blade only moves you once it carries Shadow Warp.
+		boolean blade = WITHER_BLADES.contains(id)
+			&& data.getListOrEmpty("ability_scroll").toString().contains("SHADOW_WARP_SCROLL");
+
+		int millis = etherwarp ? config.etherwarpMillis
+			: aspect && config.smoothTeleport || blade && config.smoothWither ? config.smoothTeleportMillis : 0;
+		if (etherwarp && !config.smoothTeleport) millis = 0;
+		if (millis <= 0) return;
+		perTeleport = millis;
+		usedAt = System.currentTimeMillis();
 	}
 
 	/** Just before the server moves the player. */
@@ -76,25 +94,33 @@ public final class SmoothTeleport {
 		before = null;
 		long now = System.currentTimeMillis();
 		if (player == null || from == null || now - usedAt > ANSWER_MILLIS) return;
-		if (!ConfigManager.get().items.smoothTeleport) return;
 		Vec3 jump = from.subtract(player.position());
 		if (jump.length() > MAX_BLOCKS) return;
-		// Starting from wherever the view is now, so quick teleports chain without a snap.
-		offset = jump.add(remaining(now));
-		startedAt = now;
+		// Teleports in quick succession add up, to no more than the time of two.
+		offset = remaining(now).equals(Vec3.ZERO) ? jump : offset.add(jump);
+		millisLeft = Math.min(millisLeft + perTeleport, perTeleport * 2L);
+		movedAt = now;
 	}
 
-	/** How far behind the player the view still is. */
+	/** How far behind the player the view still is. It closes the gap at a steady pace. */
 	public static Vec3 remaining(long now) {
-		if (offset == Vec3.ZERO) return Vec3.ZERO;
-		double t = (now - startedAt) / (double) Math.max(1, ConfigManager.get().items.smoothTeleportMillis);
-		if (t >= 1) {
+		if (millisLeft <= 0) return Vec3.ZERO;
+		long passed = Math.min(Math.max(0, now - movedAt), millisLeft);
+		if (passed > 0) {
+			offset = offset.scale(1 - passed / (double) millisLeft);
+			millisLeft -= passed;
+			movedAt = now;
+		}
+		if (millisLeft <= 0) {
 			offset = Vec3.ZERO;
 			return Vec3.ZERO;
 		}
-		// Fast at first, settling at the end.
-		double left = Math.pow(1 - Math.max(0, t), 3);
-		return offset.scale(left);
+		Player player = Minecraft.getInstance().player;
+		if (player == null) return offset;
+		// Rather over the block than through it, when the straight line runs into one.
+		Vec3 feet = player.position().add(offset);
+		if (player.level().getBlockState(BlockPos.containing(feet)).isAir()) return offset;
+		return new Vec3(offset.x, offset.y + Math.ceil(feet.y) - feet.y, offset.z);
 	}
 
 	/** A new world: nothing to glide from. */
@@ -102,5 +128,6 @@ public final class SmoothTeleport {
 		usedAt = 0;
 		before = null;
 		offset = Vec3.ZERO;
+		millisLeft = 0;
 	}
 }

@@ -98,7 +98,7 @@ public final class OnlineCount {
 		}
 	}
 
-	static boolean onHypixel() {
+	public static boolean onHypixel() {
 		Minecraft client = Minecraft.getInstance();
 		ServerData server = client.getCurrentServer();
 		return client.player != null && server != null
