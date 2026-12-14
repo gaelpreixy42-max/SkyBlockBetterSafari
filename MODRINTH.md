@@ -26,8 +26,8 @@ Claude : redessine-les toi-même avant d'envoyer.
 | Environment | Client uniquement |
 | Categories | Utility, Social, Economy |
 | License | MIT |
-| Source code | `https://github.com/gaelpreixy42-max/.SkyBlock-Better-Safari` |
-| Issue tracker | `https://github.com/gaelpreixy42-max/.SkyBlock-Better-Safari/issues` |
+| Source code | `https://github.com/gaelpreixy42-max/SkyBlockBetterSafari` |
+| Issue tracker | `https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/issues` |
 
 ## Galerie (images dans `screenshots/curseforge`)
 
@@ -170,7 +170,7 @@ A client-side Fabric mod for Hypixel SkyBlock: an item list with recipes and sea
 - **Share armor with party** (only if you turn it on): in the Safari, with a party member who runs the mod, it sends the same server your account identifier (UUID) and what your armor looks like (item type, dye, head skin, trim, glint, SkyBlock item type and skin id; no names, enchantments or identifiers of your pieces). It checks it is really you with the certificate Mojang gives your game for chat signing; the private key and your account token never leave your computer. Armor is forgotten after 15 minutes. Anyone using this option could ask for it by your UUID, though the mod only asks about your party.
 - **SBBS chat** (only if you join it): it sends the same server your account identifier (UUID, proven with the same Mojang certificate), your Minecraft name and the lines you write, which every player in the chat can read. The last 200 lines, for at most 6 hours, are kept so that newcomers can catch up; names seen are kept 30 days so that the creator can give a tag or ban a player. Commands you type there are never sent. The creator reads the chat to moderate it. Leave from the chat screen or the options.
 - **Party finder, shared part** (only if you joined the chat and the option is on): it sends the adverts your game sees in your lobby's chat at the entrance (the advertiser's name, the seats and the goal only), and the party you list (goal, a note, seats left). Adverts are kept 2 minutes, a listed party until you remove it, leave or stop updating it.
-- Full details of what is sent, why and for how long: [privacy page](https://github.com/gaelpreixy42-max/.SkyBlock-Better-Safari/blob/v2/PRIVACY.md).
+- Full details of what is sent, why and for how long: [privacy page](https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/PRIVACY.md).
 - The creator, GaelPreixy, has a small animated `[SBBS]` badge and coloured name in the tab list, in chat and above their head. Only players with the mod see it.
 
 ## Credits

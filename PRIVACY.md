@@ -112,7 +112,7 @@ Nothing about you is added to those requests.
 ## Your rights
 
 You can ask what is held about you, ask for it to be erased, or object, by
-[opening an issue](https://github.com/gaelpreixy42-max/.SkyBlock-Better-Safari/issues).
+[opening an issue](https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/issues).
 Issues are public, so do not write personal information in one. Turning the options off
 stops the sending at once. The online counter holds nothing that says who you are. If you
 are in the European Union you may also complain to your data protection authority.
