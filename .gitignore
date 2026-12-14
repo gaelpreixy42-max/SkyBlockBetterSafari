@@ -25,3 +25,9 @@ particles.html
 logs/
 .wrangler/
 node_modules/
+
+# the creator's own notes and tools, kept on their computer only
+/MODRINTH.md
+/CURSEFORGE.md
+/logo-400.png
+/dashboard/
