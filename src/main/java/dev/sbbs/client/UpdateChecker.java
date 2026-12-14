@@ -28,7 +28,7 @@ import java.time.Duration;
 public final class UpdateChecker {
 
 	/** {@code owner/repository} on GitHub; empty until the mod is published there. */
-	private static final String REPOSITORY = "";
+	private static final String REPOSITORY = "gaelpreixy42-max/.SkyBlock-Better-Safari";
 
 	private static final long DELAY_MILLIS = 8000;
 
