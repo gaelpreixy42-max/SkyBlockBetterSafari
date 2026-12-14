@@ -18,7 +18,7 @@ avec Claude. C'est la modération de Modrinth qui jugera.
 
 | Champ | Valeur |
 | --- | --- |
-| Name | `SkyBlock Better Safari` |
+| Name | `SkyBlock Better Stats` |
 | URL (slug) | `skyblock-better-safari` |
 | Summary | `Routes, a HUD, profit tracking and run statistics for the Critter Safari on Hypixel SkyBlock.` |
 | Environment | Client uniquement |

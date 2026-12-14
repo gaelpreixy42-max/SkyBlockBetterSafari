@@ -70,7 +70,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * SkyBlock Better Safari: a client-side companion for Hypixel SkyBlock's Critter Safari,
+ * SkyBlock Better Stats: a client-side companion for Hypixel SkyBlock's Critter Safari,
  * based on Critter Mod by MrCloudy2.
  */
 public class SBBS implements ClientModInitializer {

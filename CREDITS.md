@@ -1,6 +1,6 @@
 # Credits
 
-SkyBlock Better Safari (SBBS) is built on other people's work.
+SkyBlock Better Stats (SBBS) is built on other people's work.
 
 ## Critter Mod
 

@@ -70,7 +70,7 @@ public final class SettingsScreen extends Screen {
 	private int panelHeight;
 
 	public SettingsScreen(Screen parent) {
-		super(Component.literal("SkyBlock Better Safari"));
+		super(Component.literal("SkyBlock Better Stats"));
 		this.parent = parent;
 		OnlineCount.refresh();
 		SbbsConfig config = ConfigManager.get();

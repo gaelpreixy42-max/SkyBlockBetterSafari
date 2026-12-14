@@ -1,4 +1,4 @@
-// SkyBlock Better Safari: the mod's own small server.
+// SkyBlock Better Stats: the mod's own small server.
 //
 // /ping       how many players are online. The mod posts a random identifier, made
 //             once per installation, and its version, every two minutes.

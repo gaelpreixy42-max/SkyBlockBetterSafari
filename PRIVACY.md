@@ -1,6 +1,6 @@
 # Privacy
 
-What SkyBlock Better Safari (SBBS) sends, to whom, why and for how long. Applies from
+What SkyBlock Better Stats (SBBS) sends, to whom, why and for how long. Applies from
 version 1.3.0 (the chat is new in it; the rest is as in 1.2.2).
 
 The mod's own server is run by **GaelPreixy**, the creator of SBBS, at

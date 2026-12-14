@@ -110,6 +110,6 @@ public final class ModUsers {
 		greeted = true;
 		if (!inParty) return;
 		second = !second;
-		ChatQueue.enqueue("pc is using SkyBlock Better Safari" + (second ? "" : "!"), true);
+		ChatQueue.enqueue("pc is using SkyBlock Better Stats" + (second ? "" : "!"), true);
 	}
 }

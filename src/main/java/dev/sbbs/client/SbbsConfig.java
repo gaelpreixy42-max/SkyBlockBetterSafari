@@ -91,7 +91,7 @@ public class SbbsConfig extends Config {
 
 	@Override
 	public StructuredText getTitle() {
-		return StructuredText.of("SkyBlock Better Safari");
+		return StructuredText.of("SkyBlock Better Stats");
 	}
 
 	@Override

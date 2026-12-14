@@ -1,4 +1,4 @@
-# SkyBlock Better Safari (SBBS)
+# SkyBlock Better Stats (SBBS)
 
 A client-side Fabric mod for Hypixel SkyBlock's **Critter Safari**, for Minecraft **26.3**
 and **26.2**.

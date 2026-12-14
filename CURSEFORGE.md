@@ -1,4 +1,4 @@
-# SkyBlock Better Safari (SBBS)
+# SkyBlock Better Stats (SBBS)
 
 A client-side Fabric companion for the **Critter Safari** on Hypixel SkyBlock: guided routes, a clean HUD, profit tracking and statistics for your runs.
 
