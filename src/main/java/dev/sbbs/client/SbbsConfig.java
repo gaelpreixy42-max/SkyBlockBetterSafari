@@ -154,6 +154,10 @@ public class SbbsConfig extends Config {
 	@Expose
 	public CosmeticConfig cosmetic = new CosmeticConfig();
 
+	@Category(name = "Items", desc = "How SkyBlock items look and feel")
+	@Expose
+	public ItemsConfig items = new ItemsConfig();
+
 	@Category(name = "Chat", desc = "Talk with the other players who use this mod")
 	@Expose
 	public ChatConfig chat = new ChatConfig();
@@ -961,6 +965,22 @@ public class SbbsConfig extends Config {
 		@ConfigEditorBoolean
 		@Expose
 		public boolean panel = true;
+	}
+
+	public static class ItemsConfig {
+
+		@ConfigOption(
+			name = "Smooth teleport",
+			desc = "Aspect of the End, Aspect of the Void, Leech and Wither blades: the view glides to where you land instead of jumping.\n" +
+				"§7Only the picture, and only once the server has moved you. First person only.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean smoothTeleport = true;
+
+		@ConfigOption(name = "Glide time (ms)", desc = "How long the view takes to arrive.")
+		@ConfigEditorSlider(minValue = 50f, maxValue = 500f, minStep = 10f)
+		@Expose
+		public int smoothTeleportMillis = 150;
 	}
 
 	public static class CosmeticConfig {

@@ -124,6 +124,7 @@ public class SBBS implements ClientModInitializer {
 
 		ClientTickEvents.START_CLIENT_TICK.register(client -> ArmorCosmetic.release());
 
+		dev.sbbs.client.SmoothTeleport.register();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			// First, and only here: everything below asks it where the player is.
 			SafariLocation.tick();
@@ -184,6 +185,7 @@ public class SBBS implements ClientModInitializer {
 			PlayerCountWarning.reset();
 			ModUsers.reset();
 			ArmorCosmetic.onWorldChange();
+			dev.sbbs.client.SmoothTeleport.reset();
 			if (!critterNoticeShown && FabricLoader.getInstance().isModLoaded("crittermod")) {
 				critterNoticeShown = true;
 				dev.sbbs.client.Chat.say("Critter Mod is installed too. SBBS has taken over and switched it off; you can remove Critter Mod.");
