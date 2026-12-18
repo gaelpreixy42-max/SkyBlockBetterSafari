@@ -23,9 +23,12 @@ h1, h2, h3, .brand strong { font-family: var(--font-title); font-weight: 600; le
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
 
 .bg {
-  position: fixed; inset: -4%; z-index: -2;
-  background: url("img/bg/nebuleuse.webp") center / cover no-repeat;
-  filter: hue-rotate(150deg) blur(5px) brightness(.6) saturate(1.1);
+  position: fixed; inset: 0; z-index: -2;
+  background:
+    linear-gradient(rgba(8, 2, 5, .30), rgba(8, 2, 5, .60)),
+    url("img/bg/aurora.webp?v=1") center top / cover no-repeat;
+  filter: blur(2px);
+  transform: scale(1.03);
 }
 body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
