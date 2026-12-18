@@ -29,6 +29,10 @@
 </div>
 
 <section style="padding-top:20px"><div class="wrap">
+  <div class="stats reveal" style="margin-top:0;margin-bottom:26px">
+    <div class="stat"><b><i class="dot" data-live></i><span style="display:inline;margin:0;font-size:inherit;color:inherit" data-online>–</span></b><span>players online with the mod</span></div>
+    <div class="stat"><b data-dl-total>–</b><span>downloads, all platforms</span><small data-dl-detail></small></div>
+  </div>
   <div class="versions reveal" id="versions"></div>
   <p class="note">Pick the file that matches your Minecraft version exactly. Files come straight from the
     <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/releases">GitHub releases</a>.</p>
@@ -52,6 +56,7 @@
 </div></footer>
 
 <script src="app.js?v=3"></script>
+<script src="stats.js?v=1"></script>
 <script>
 const REPO = "gaelpreixy42-max/SkyBlockBetterSafari";
 // Used if the GitHub API cannot be reached.
@@ -78,10 +83,12 @@ function show(rel) {
     const note = NOTES[m[2]];
     row.innerHTML = `<div class="mc">Minecraft ${m[2]}<small>SBBS ${m[1]}</small></div>
       <div class="meta">${a.name} · ${(a.size / 1048576).toFixed(1)} MB${note ? `<span class="tag warn">${note}</span>` : ""}</div>
+      <div class="dl"><b data-dl="${m[2]}">–</b>downloads</div>
       <a class="btn primary" href="${a.url}">Download</a>`;
     box.appendChild(row);
   }
   document.getElementById("status").textContent = "Latest version: " + rel.tag;
+  if (window.SbbsStats) window.SbbsStats.fill();
 }
 
 fetch(`https://api.github.com/repos/${REPO}/releases/latest`)

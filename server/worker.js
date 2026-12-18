@@ -3,6 +3,7 @@
 // /ping       how many players are online. The mod posts a random identifier, made
 //             once per installation, and its version, every two minutes.
 // /leave      the same identifier, when its player leaves: no longer counted.
+// /online     (GET) how many are online, nothing else: for the mod's web page.
 // /admin      how many are online on each version, for the creator of the mod.
 // /auth       proves who a player is without asking anyone: Mojang gives every game a
 //             signed key for chat, and the mod signs a line with it. Checked here against
@@ -188,6 +189,11 @@ export class Counter extends DurableObject {
 	async fetch(request) {
 		const path = new URL(request.url).pathname;
 		if (path === "/chat") return this.join(request, Date.now());
+		if (path === "/online") {
+			const now = Date.now();
+			this.sweep(now);
+			return Response.json({ online: this.rows("SELECT COUNT(*) AS n FROM presence WHERE seen >= ?", now - FORGET_PING)[0].n });
+		}
 		if (path === "/dashboard") {
 			if (request.method !== "POST") return this.dashboard(Date.now());
 			return this.moderate(parse((await request.text()).slice(0, 300)));
@@ -639,6 +645,13 @@ export default {
 			return new Response(answer.body, { status: answer.status, headers: { ...ALLOW, "content-type": "application/json" } });
 		}
 		if (path === "/chat") return env.COUNTER.get(env.COUNTER.idFromName("all")).fetch(request);
+		if (path === "/online") {
+			// Only a number, readable from any page; a few seconds old at most.
+			if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: ALLOW });
+			if (request.method !== "GET") return text("Not found", 404);
+			const answer = await env.COUNTER.get(env.COUNTER.idFromName("all")).fetch(request);
+			return new Response(answer.body, { status: answer.status, headers: { ...ALLOW, "cache-control": "public, max-age=15", "content-type": "application/json" } });
+		}
 		if (request.method !== "POST" || !Object.hasOwn(LIMITS, path)) return text("Not found", 404);
 		const length = Number(request.headers.get("content-length") ?? 0);
 		if (length > LIMITS[path]) return text("Too long", 413);
