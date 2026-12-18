@@ -25,10 +25,8 @@ h1, h2, h3, .brand strong { font-family: var(--font-title); font-weight: 600; le
 .bg {
   position: fixed; inset: 0; z-index: -2;
   background:
-    linear-gradient(rgba(8, 2, 5, .30), rgba(8, 2, 5, .60)),
-    url("img/bg/aurora.webp?v=1") center top / cover no-repeat;
-  filter: blur(2px);
-  transform: scale(1.03);
+    linear-gradient(rgba(6, 1, 3, .12), rgba(6, 1, 3, .45)),
+    url("img/bg/spooky.webp") center top / cover no-repeat;
 }
 body::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
