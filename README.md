@@ -41,7 +41,7 @@ What the mod sends, and why: [PRIVACY.md](PRIVACY.md). MIT licence (see [LICENSE
 - Hideonwall perch waypoints visible through walls from the whole Safari
 - Biome names shown from the middle of the Safari
 - A field guide HUD with one square per species, and a targets panel for your biome
-- Five themes, its own options screen, run screen (**K**), log, species totals, bests, CSV
+- Six themes, its own options screen, run screen (**K**), log, species totals, bests, CSV
 - Every guide line follows the shortest walking route; tours visit places in a short order
 - **N** shows or hides the marks
 - Party finder (on by default, `/sbbs pf` opens it): Safari adverts at the entrance in Torrhus Canyon, as a banner with a join button. With the chat joined, adverts seen by other players of the mod are shared, and players can list their own party and ask to join others. A player who clicks Ask is invited by the leader automatically (option "Invite automatically", on by default) and accepts for themselves; only a click triggers it. Adverts of players without the mod can be requested, and are removed after a request or 2 minutes

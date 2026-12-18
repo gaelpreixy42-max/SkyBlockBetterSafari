@@ -633,9 +633,9 @@ public class SbbsConfig extends Config {
 	public static class LookConfig {
 
 		@ConfigOption(name = "Theme", desc = "Colours of the panels, alerts and screens.")
-		@ConfigEditorDropdown(values = {"Aurora", "Safari", "Neon", "Glass", "Minimal"})
+		@ConfigEditorDropdown(values = {"Aurora", "Safari", "Neon", "Glass", "Minimal", "Crimson"})
 		@Expose
-		public int theme = 4;
+		public int theme = 5;
 
 		@ConfigOption(name = "Background opacity", desc = "How solid the panels are.")
 		@ConfigEditorSlider(minValue = 0.2f, maxValue = 1f, minStep = 0.05f)

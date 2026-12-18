@@ -19,6 +19,8 @@ public record Theme(int top, int bottom, int surface, int border, int accent, in
 		new Theme(0x4A5A6E, 0x232C38, 0x64758C, 0xAFC3DC, 0xFF8FD3FF, 0xFFD7F0FF, 0xFFFFFFFF, 0xFFC3CEDB, true),
 		// Minimal
 		new Theme(0x000000, 0x000000, 0x303030, 0x606060, 0xFFFFFFFF, 0xFFBBBBBB, 0xFFFFFFFF, 0xFFAAAAAA, false),
+		// Crimson (the default)
+		new Theme(0x2A0D14, 0x12050A, 0x3E1521, 0x8F2D40, 0xFFFF4D5E, 0xFFFF8A5B, 0xFFFFF2F3, 0xFFC9A3A9, true),
 	};
 
 	public static Theme current() {

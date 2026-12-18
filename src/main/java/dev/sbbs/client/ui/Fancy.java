@@ -55,9 +55,13 @@ public final class Fancy {
 		return ConfigManager.get().menus.fancy;
 	}
 
-	/** The accent the player chose, or 0 for the one that goes with the picture. */
+	/** The red the menus wear until another accent is picked (the stored value is 0 then). */
+	private static final int DEFAULT_ACCENT = 0xFFFF4D5E;
+
+	/** The accent in use: the one the player chose, or the default red. */
 	public static int chosen() {
-		return ConfigManager.get().menus.fancyAccent;
+		int stored = ConfigManager.get().menus.fancyAccent;
+		return stored == 0 ? DEFAULT_ACCENT : stored;
 	}
 
 	/** The accent as it is drawn on a panel, chosen or not. */
