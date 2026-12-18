@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.sbbs.client.Colours;
 import dev.sbbs.client.ConfigManager;
 import dev.sbbs.client.OnlineCount;
+import dev.sbbs.client.items.SkyLayoutScreen;
 import dev.sbbs.client.SbbsConfig;
 import io.github.notenoughupdates.moulconfig.ChromaColour;
 import io.github.notenoughupdates.moulconfig.annotations.Category;
@@ -62,7 +63,7 @@ public final class SettingsScreen extends Screen {
 	}
 
 	/** The categories of the SkyBlock tab, by their field in the config; the rest are the Safari's. */
-	private static final Set<String> SKYBLOCK = Set.of("itemList", "search", "items");
+	private static final Set<String> SKYBLOCK = Set.of("itemList", "search", "menus", "layouts", "items");
 	private static final String[] TABS = {"SkyBlock", "Safari"};
 
 	private static int tab;
@@ -156,9 +157,19 @@ public final class SettingsScreen extends Screen {
 		setInitialFocus(search);
 	}
 
+	/** Whether the window that chooses the fancy menus' colour is open. */
+	private boolean picking;
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		drawPanel(g, mouseX, mouseY, partialTick);
+		if (picking) picker(g, mouseX, mouseY);
+	}
+
+	private void drawPanel(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
+		lastMouseX = mouseX;
+		lastMouseY = mouseY;
 		hits.clear();
 		Theme theme = Theme.current();
 		Draw.card(g, left, top, panelWidth, panelHeight, 0.96f);
@@ -253,6 +264,7 @@ public final class SettingsScreen extends Screen {
 				write(entry.field(), entry.holder(), read(entry.field(), read(category, fresh)));
 			}
 		}
+		if (section.name().equals("Special menus")) dev.sbbs.client.items.SkyLayouts.clearAll();
 		ConfigManager.save();
 	}
 
@@ -385,6 +397,13 @@ public final class SettingsScreen extends Screen {
 				: field.getAnnotation(ConfigEditorButton.class) != null ? 60 : 96;
 			control(g, holder, field, x + (column + width) / 2, y + body - 12, x, y, w, height);
 		}
+		Runnable gear = field.getName().equals("fancy") ? () -> picking = true
+			: field.getName().equals("skyblockMenu") ? () -> Mc.setScreen(new SkyLayoutScreen(this, "skyblock", "SkyBlock Menu"))
+			: field.getName().equals("skills") ? () -> Mc.setScreen(new SkyLayoutScreen(this, "skills", "Your Skills"))
+			: field.getName().equals("storage") ? () -> Mc.setScreen(new SkyLayoutScreen(this, "storage", "Storage"))
+			: field.getName().equals("enchantTable") ? () -> Mc.setScreen(new SkyLayoutScreen(this, "enchant", "Enchantment table"))
+			: field.getName().equals("hex") ? () -> Mc.setScreen(new SkyLayoutScreen(this, "hex", "The Hex")) : null;
+		if (gear != null) gear(g, x + column / 2 + font.width(option.name()) / 2 + 4, y + (colour ? body / 2 - 4 : 6) - 2, gear);
 		return y + height + 4;
 	}
 
@@ -415,6 +434,7 @@ public final class SettingsScreen extends Screen {
 		} else {
 			control(g, holder, field, x + w - 8, y + height / 2, x, y, w, height);
 		}
+		if (field.getName().equals("fancy")) gear(g, x + 8 + font.width(option.name()) + 4, y + 4, () -> picking = true);
 		return y + height + 4;
 	}
 
@@ -470,6 +490,79 @@ public final class SettingsScreen extends Screen {
 			g.centeredText(font, Component.literal(button.buttonText()), right - 30, by + 4, 0xFF101018);
 			hit(right - 60, by, 60, 16, mx -> ConfigManager.get().executeRunnable(button.runnableId()), false);
 		}
+	}
+
+	/** A small gear that opens the window for the fancy menus' colour. */
+	private void gear(GuiGraphicsExtractor g, int x, int y, Runnable action) {
+		Theme theme = Theme.current();
+		boolean over = lastMouseX >= x && lastMouseX < x + 12 && lastMouseY >= y && lastMouseY < y + 12;
+		Draw.round(g, x, y, 12, 12, 6, over ? theme.accent() : Draw.alpha(theme.bottom(), 0.9f));
+		g.centeredText(font, Component.literal("⚙"), x + 6, y + 2, over ? 0xFF101018 : theme.accent());
+		hit(x, y, 12, 12, mx -> action.run(), false);
+	}
+
+	/** Where the mouse was when the panel was drawn. */
+	private int lastMouseX;
+	private int lastMouseY;
+
+	/** The window: preset colours, a bar for the hue, one for the saturation, and the default. */
+	private void picker(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		Theme theme = Theme.current();
+		int w = 160;
+		int h = 94;
+		int x = left + (panelWidth - w) / 2;
+		int y = top + (panelHeight - h) / 2;
+		// A click anywhere else closes it; what is added after this one is in front of it.
+		hits.add(new Hit(0, 0, width, height, mx -> picking = false, false));
+		hits.add(new Hit(x, y, w, h, mx -> { }, false));
+		g.fill(0, 0, width, height, 0x80000000);
+		Draw.round(g, x - 1, y - 1, w + 2, h + 2, 8, Draw.alpha(theme.accent(), 0.6f));
+		Draw.round(g, x, y, w, h, 7, 0xFF14161C);
+		g.text(font, Component.literal("Accent colour"), x + 10, y + 8, theme.text());
+
+		int stored = ConfigManager.get().menus.fancyAccent;
+		int current = (stored != 0 ? stored : Fancy.base()) & 0xFFFFFF;
+		float[] hsb = java.awt.Color.RGBtoHSB(current >> 16 & 255, current >> 8 & 255, current & 255, null);
+		for (int i = 0; i < SWATCHES.length; i++) {
+			int sx = x + 10 + i * 14;
+			int rgb = SWATCHES[i];
+			if (stored != 0 && (stored & 0xFFFFFF) == rgb) Draw.round(g, sx - 2, y + 20, 14, 14, 4, 0xFFFFFFFF);
+			Draw.round(g, sx, y + 22, 10, 10, 3, 0xFF000000 | rgb);
+			hits.add(new Hit(sx - 2, y + 20, 14, 14, mx -> ConfigManager.get().menus.fancyAccent = 0xFF000000 | rgb, false));
+		}
+
+		int barX = x + 10;
+		int barW = w - 20;
+		for (int i = 0; i < barW; i += 2) {
+			g.fill(barX + i, y + 40, barX + i + 2, y + 49,
+				0xFF000000 | java.awt.Color.HSBtoRGB(i / (float) barW, Math.max(0.5f, hsb[1]), 1f) & 0xFFFFFF);
+		}
+		Draw.round(g, barX + Math.round(hsb[0] * (barW - 2)) - 1, y + 38, 4, 13, 2, 0xFFFFFFFF);
+		hits.add(new Hit(barX, y + 38, barW, 13, mx -> setAccent(
+			(float) Math.clamp((mx - barX) / (double) barW, 0, 1), Math.max(0.5f, hsb[1])), true));
+		for (int i = 0; i < barW; i += 2) {
+			g.fill(barX + i, y + 56, barX + i + 2, y + 65,
+				0xFF000000 | java.awt.Color.HSBtoRGB(hsb[0], 0.15f + 0.85f * i / barW, 1f) & 0xFFFFFF);
+		}
+		Draw.round(g, barX + Math.round((hsb[1] - 0.15f) / 0.85f * (barW - 2)) - 1, y + 54, 4, 13, 2, 0xFFFFFFFF);
+		hits.add(new Hit(barX, y + 54, barW, 13, mx -> setAccent(hsb[0],
+			0.15f + 0.85f * (float) Math.clamp((mx - barX) / (double) barW, 0, 1)), true));
+
+		boolean overDefault = mouseX >= x + 10 && mouseX < x + 70 && mouseY >= y + 72 && mouseY < y + 87;
+		Draw.round(g, x + 10, y + 72, 60, 15, 7, overDefault ? theme.accent2() : Draw.alpha(theme.surface(), 0.9f));
+		g.centeredText(font, Component.literal("Default"), x + 40, y + 76, overDefault ? 0xFF101018 : theme.text());
+		hits.add(new Hit(x + 10, y + 72, 60, 15, mx -> ConfigManager.get().menus.fancyAccent = 0, false));
+		boolean overDone = mouseX >= x + w - 70 && mouseX < x + w - 10 && mouseY >= y + 72 && mouseY < y + 87;
+		Draw.round(g, x + w - 70, y + 72, 60, 15, 7, overDone ? theme.accent2() : theme.accent());
+		g.centeredText(font, Component.literal("Done"), x + w - 40, y + 76, 0xFF101018);
+		hits.add(new Hit(x + w - 70, y + 72, 60, 15, mx -> {
+			picking = false;
+			ConfigManager.save();
+		}, false));
+	}
+
+	private static void setAccent(float hue, float saturation) {
+		ConfigManager.get().menus.fancyAccent = 0xFF000000 | java.awt.Color.HSBtoRGB(hue, saturation, 1f) & 0xFFFFFF;
 	}
 
 	/** A row of preset colours, and a last one that cycles. */
@@ -530,6 +623,11 @@ public final class SettingsScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (event.key() == InputConstants.KEY_ESCAPE && picking) {
+			picking = false;
+			ConfigManager.save();
+			return true;
+		}
 		if (event.key() == InputConstants.KEY_ESCAPE) {
 			// The first press empties the search, the next one leaves.
 			if (query.isEmpty()) onClose();

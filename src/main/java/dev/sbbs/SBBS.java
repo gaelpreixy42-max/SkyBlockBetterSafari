@@ -126,6 +126,10 @@ public class SBBS implements ClientModInitializer {
 
 		dev.sbbs.client.SmoothTeleport.register();
 		dev.sbbs.client.items.ItemListOverlay.register();
+		dev.sbbs.client.items.StorageView.register();
+		dev.sbbs.client.items.EnchantView.register();
+		dev.sbbs.client.items.HexView.register();
+		dev.sbbs.client.items.SkyView.register();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			// First, and only here: everything below asks it where the player is.
 			SafariLocation.tick();

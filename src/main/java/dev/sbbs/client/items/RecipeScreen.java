@@ -2,6 +2,7 @@ package dev.sbbs.client.items;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.sbbs.client.ui.Draw;
+import dev.sbbs.client.ui.Shade;
 import dev.sbbs.client.ui.Theme;
 import dev.sbbs.compat.Mc;
 import net.minecraft.client.Minecraft;
@@ -88,25 +89,25 @@ public final class RecipeScreen extends Screen {
 		mouseX = mx;
 		mouseY = my;
 		spots.clear();
-		Theme theme = Theme.current();
+		Theme theme = Shade.theme();
 		Panels.backing(g, left, top, WIDTH, HEIGHT, 1f);
 
 		part(g, new ItemRepo.Part(subject.id, 1), left + 8, top + 6);
-		g.text(font, Component.literal(subject.name), left + 34, top + 12, Panels.tierColour(subject.tier));
+		Shade.text(g, font, Component.literal(subject.name), left + 34, top + 12, Shade.ink(Panels.tierColour(subject.tier)));
 
 		chip(g, recipeTab, "Recipe (" + made.size() + ")", !uses);
 		chip(g, usesTab, "Uses (" + used.size() + ")", uses);
 		chip(g, wikiButton, "Wiki", false);
 
 		if (recipes().isEmpty()) {
-			g.centeredText(font, Component.literal(uses ? "Not used in any recipe" : "No known recipe"),
+			Shade.centred(g, font, Component.literal(uses ? "Not used in any recipe" : "No known recipe"),
 				left + WIDTH / 2, top + 84, theme.muted());
 		} else {
 			recipe(g, theme, recipes().get(page));
 			String turn = "<  " + (page + 1) + " / " + recipes().size() + "  >";
-			g.centeredText(font, Component.literal(turn), left + WIDTH / 2, top + HEIGHT - 14, theme.text());
+			Shade.centred(g, font, Component.literal(turn), left + WIDTH / 2, top + HEIGHT - 14, theme.text());
 		}
-		g.text(font, Component.literal("Back"), left + 10, top + HEIGHT - 14, theme.accent());
+		Shade.text(g, font, Component.literal("Back"), left + 10, top + HEIGHT - 14, theme.accent());
 
 		for (Spot spot : spots) {
 			if (spot.has(mx, my)) Panels.tooltip(g, font, spot.entry(), mx, my);
@@ -114,10 +115,11 @@ public final class RecipeScreen extends Screen {
 	}
 
 	private void chip(GuiGraphicsExtractor g, Chip chip, String label, boolean active) {
-		Theme theme = Theme.current();
+		Theme theme = Shade.theme();
 		Draw.round(g, chip.x(), chip.y(), chip.w(), 13, 6, active ? theme.accent()
 			: Draw.alpha(theme.surface(), chip.has(mouseX, mouseY) ? 1f : 0.55f));
-		g.text(font, Component.literal(label), chip.x() + 6, chip.y() + 3, active ? 0xFF101018 : theme.text());
+		g.text(font, Component.literal(label), chip.x() + 6, chip.y() + 3, active ? Shade.pick(0xFF101018, 0xFFFFFFFF) : theme.text(),
+			!active && !Shade.light());
 	}
 
 	private void recipe(GuiGraphicsExtractor g, Theme theme, ItemRepo.Recipe recipe) {
@@ -131,7 +133,7 @@ public final class RecipeScreen extends Screen {
 			default -> recipe.type();
 		};
 		if (!recipe.note().isEmpty() && !recipe.type().equals("npc_shop")) kind += " · " + recipe.note();
-		g.centeredText(font, Component.literal(kind.replaceAll("§.", "")), left + WIDTH / 2, top + 49, theme.muted());
+		Shade.centred(g, font, Component.literal(kind.replaceAll("§.", "")), left + WIDTH / 2, top + 49, theme.muted());
 
 		// The ingredients in a grid of three, centred on their rows.
 		List<ItemRepo.Part> inputs = recipe.inputs();
@@ -143,7 +145,7 @@ public final class RecipeScreen extends Screen {
 		for (int i = 0; i < slots; i++) {
 			part(g, i < inputs.size() ? inputs.get(i) : null, gridX + i % 3 * CELL, gridY + i / 3 * CELL);
 		}
-		g.centeredText(font, Component.literal("➡"), left + 126, top + 90, theme.accent());
+		Shade.centred(g, font, Component.literal("➡"), left + 126, top + 90, theme.accent());
 		part(g, recipe.output(), left + 150, top + 84);
 	}
 
@@ -153,7 +155,7 @@ public final class RecipeScreen extends Screen {
 		Panels.cell(g, entry, x, y, over && entry != null);
 		if (part == null) return;
 		if (entry != null) spots.add(new Spot(x, y, entry));
-		else g.centeredText(font, Component.literal("?"), x + CELL / 2, y + 6, Theme.current().muted());
+		else Shade.centred(g, font, Component.literal("?"), x + CELL / 2, y + 6, Shade.theme().muted());
 		if (part.count() != 1) {
 			double n = part.count();
 			String shown = n >= 1_000_000 ? Panels.number(Math.round(n / 100_000) / 10.0) + "m"
@@ -189,7 +191,7 @@ public final class RecipeScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		ItemRepo.Entry entry = pointed();
 		if (entry != null) {
-			follow(entry, event.button() == 1);
+			follow(entry, event.button() == InputConstants.MOUSE_BUTTON_RIGHT);
 			return true;
 		}
 		if (recipeTab.has(event.x(), event.y())) show(false);

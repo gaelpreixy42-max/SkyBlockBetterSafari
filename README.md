@@ -1,6 +1,6 @@
 # SkyBlock Better Stats (SBBS) for Hypixel SkyBlock
 
-A client-side Fabric mod for Hypixel SkyBlock, for Minecraft **26.3** and **26.2**: an item list
+A client-side Fabric mod for Hypixel SkyBlock, for Minecraft **26.4**, **26.3** and **26.2**: an item list
 with recipes and search, smooth teleports, and a full companion for the **Critter Safari**.
 
 Built on [Critter Mod](https://github.com/MrCloudy2/critterMod): it includes that mod's features, reworked and
@@ -94,4 +94,5 @@ JDK 25. Set `org.gradle.java.home` in `gradle.properties` to yours.
 ```
 ./gradlew build             # 26.3, jar in build/libs
 ./gradlew build -Pmc=26.2   # 26.2, jar in build/26.2/libs
+./gradlew build -Pmc=26.4   # 26.4, jar in build/26.4/libs
 ```

@@ -3,6 +3,7 @@ package dev.sbbs.client.items;
 import dev.sbbs.client.BazaarPrices;
 import dev.sbbs.client.ConfigManager;
 import dev.sbbs.client.ui.Draw;
+import dev.sbbs.client.ui.Shade;
 import dev.sbbs.client.ui.Theme;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -28,23 +29,23 @@ final class Panels {
 
 	/** A solid card: the list must stay readable whatever the theme, even one without panels. */
 	static void backing(GuiGraphicsExtractor g, int x, int y, int w, int h, float opacity) {
-		Theme theme = Theme.current();
-		if (theme.panels()) {
+		Theme theme = Shade.theme();
+		if (theme.panels() && !Shade.light()) {
 			Draw.card(g, x, y, w, h, opacity);
 			return;
 		}
 		Draw.round(g, x - 1, y - 1, w + 2, h + 2, 5, Draw.alpha(theme.border(), opacity));
-		Draw.round(g, x, y, w, h, 4, Draw.alpha(0x101010, opacity));
+		Draw.round(g, x, y, w, h, 4, Draw.alpha(Shade.pick(0x101010, 0xB4B7C0), opacity));
 	}
 
 	/** One item in its tinted square. */
 	static void cell(GuiGraphicsExtractor g, ItemRepo.Entry e, int x, int y, boolean over) {
 		int tint = e != null && ConfigManager.get().itemList.rarityColours ? tierColour(e.tier)
-			: Theme.current().surface();
+			: Shade.theme().surface();
 		// A tinted picture, as NotEnoughUpdates does: one shape a square however round. Drawing
 		// the corners as rows of rectangles is what made a page of hundreds lag.
 		g.blit(RenderPipelines.GUI_TEXTURED, SLOT, x + 1, y + 1, 0f, 0f, CELL - 2, CELL - 2, 72, 72, 72, 72,
-			Draw.alpha(tint, over ? 0.55f : 0.18f));
+			Draw.alpha(Shade.ink(tint), Shade.light() ? over ? 0.65f : 0.34f : over ? 0.55f : 0.18f));
 		if (e != null) g.fakeItem(e.listIcon(), x + 2, y + 2);
 	}
 

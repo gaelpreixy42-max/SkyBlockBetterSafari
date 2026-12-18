@@ -11,6 +11,7 @@ import dev.sbbs.client.SafariLocation;
 import dev.sbbs.client.SbbsConfig;
 import dev.sbbs.client.ui.Draw;
 import dev.sbbs.client.ui.SettingsScreen;
+import dev.sbbs.client.ui.Shade;
 import dev.sbbs.client.ui.Theme;
 import dev.sbbs.compat.Mc;
 import dev.sbbs.mixin.ContainerScreenAccessor;
@@ -40,9 +41,11 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -103,7 +106,6 @@ public final class ItemListOverlay {
 			group = null;
 			if (!list().keepOpen) open = false;
 			ScreenEvents.remove(screen).register(s -> setTyping(false));
-			ScreenEvents.afterExtract(screen).register(ItemListOverlay::draw);
 			ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> !click(s, event));
 			ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> !covers(s, event.x(), event.y()));
 			ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, sx, sy) -> {
@@ -114,12 +116,17 @@ public final class ItemListOverlay {
 			});
 			ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !key(s, event));
 			ScreenKeyboardEvents.allowCharType(screen).register((s, event) -> {
-				if (!typing || !enabled()) return true;
+				if (!typing || !enabled() || ownScreen(s)) return true;
 				if (query.length() < 64) query += new String(Character.toChars(event.codepoint()));
 				searched();
 				return false;
 			});
 		});
+	}
+
+	/** Whether one of the mod's own views stands in for the chest. */
+	private static boolean ownScreen(Object screen) {
+		return StorageView.showing(screen) || EnchantView.showing(screen) || HexView.showing(screen) || SkyView.showing(screen);
 	}
 
 	/** Who asks Minecraft for typed text. */
@@ -132,6 +139,10 @@ public final class ItemListOverlay {
 	private static void setTyping(boolean on) {
 		if (on == typing) return;
 		typing = on;
+		textInput(on);
+	}
+
+	static void textInput(boolean on) {
 		Object manager = Minecraft.getInstance().textInputManager();
 		String name = on ? "startTextInput" : "stopTextInput";
 		try {
@@ -266,7 +277,7 @@ public final class ItemListOverlay {
 	}
 
 	private static boolean covers(Screen screen, double mx, double my) {
-		if (!enabled()) return false;
+		if (!enabled() || ownScreen(screen)) return false;
 		if (search().enabled && (bar(screen).has(mx, my) || options(screen).has(mx, my))) return true;
 		if (!list().enabled) return false;
 		if (list().handle && handle(screen).has(mx, my)) return true;
@@ -316,25 +327,28 @@ public final class ItemListOverlay {
 		};
 	}
 
+	/** An armour piece's name without the piece, so that a set stays together. */
+	private static String setName(ItemRepo.Entry e) {
+		if (!ARMOUR_ORDER.contains(e.category)) return e.name;
+		int last = e.name.lastIndexOf(' ');
+		return last < 0 ? e.name : e.name.substring(0, last);
+	}
+
 	/** Starred first, then the chosen order; names keep the pieces of a set together, head to foot. */
 	private static Comparator<ItemRepo.Entry> order() {
+		Map<String, Double> prices = new HashMap<>();
 		SbbsConfig.ItemListConfig c = list();
 		int mode = Math.clamp(c.order, 0, 2);
 		int way = c.ascending.get(mode) ? 1 : -1;
-		Comparator<ItemRepo.Entry> byName = (a, b) -> {
-			String start = a.id.substring(0, a.id.lastIndexOf('_') + 1);
-			int one = ARMOUR_ORDER.indexOf(a.category);
-			int other = ARMOUR_ORDER.indexOf(b.category);
-			if (!start.isEmpty() && one >= 0 && other >= 0
-				&& start.equals(b.id.substring(0, b.id.lastIndexOf('_') + 1))) {
-				return Integer.compare(one, other);
-			}
-			int names = a.name.compareTo(b.name);
-			return names != 0 ? names : a.id.compareTo(b.id);
-		};
+		// Each item is ordered by a key of its own. Comparing two armour pieces differently from
+		// any other two items contradicts itself, and the sort then throws.
+		Comparator<ItemRepo.Entry> byName = Comparator.<ItemRepo.Entry, String>comparing(ItemListOverlay::setName)
+			.thenComparingInt(e -> ARMOUR_ORDER.indexOf(e.category))
+			.thenComparing(e -> e.name)
+			.thenComparing(e -> e.id);
 		Comparator<ItemRepo.Entry> chosen = switch (mode) {
 			case 1 -> Comparator.<ItemRepo.Entry>comparingInt(e -> way * rank(e.tier)).thenComparing(byName);
-			case 2 -> Comparator.<ItemRepo.Entry>comparingDouble(e -> way * BazaarPrices.price(e.id)).thenComparing(byName);
+			case 2 -> Comparator.<ItemRepo.Entry>comparingDouble(e -> way * prices.computeIfAbsent(e.id, BazaarPrices::price)).thenComparing(byName);
 			default -> way > 0 ? byName : byName.reversed();
 		};
 		return Comparator.<ItemRepo.Entry>comparingInt(e -> c.favourites.contains(e.id) ? 0 : 1).thenComparing(chosen);
@@ -373,12 +387,13 @@ public final class ItemListOverlay {
 
 	// ---- Drawing ----------------------------------------------------------------------
 
-	private static void draw(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+	public static void draw(Screen screen, GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		lastX = mouseX;
 		lastY = mouseY;
-		if (!enabled()) return;
+		// The mod's own views have the whole screen, and their own search.
+		if (!enabled() || ownScreen(screen)) return;
 		ItemRepo.ensure();
-		Theme theme = Theme.current();
+		Theme theme = Shade.theme();
 		Font font = Minecraft.getInstance().font;
 		// Above everything the inventory drew.
 		g.nextStratum();
@@ -398,7 +413,7 @@ public final class ItemListOverlay {
 				Bounds handle = handle(screen);
 				Draw.round(g, handle.x(), handle.y(), handle.w(), handle.h(), 3,
 					Draw.alpha(theme.surface(), over ? 1f : 0.8f));
-				g.text(font, Component.literal(paneShown(screen) ? ">" : "<"), handle.x() + 2, handle.y() + 20,
+				Shade.text(g, font, Component.literal(paneShown(screen) ? ">" : "<"), handle.x() + 2, handle.y() + 20,
 					theme.accent());
 			}
 			if (paneShown(screen)) hover = drawPane(screen, g, font, theme, mouseX, mouseY);
@@ -406,8 +421,6 @@ public final class ItemListOverlay {
 		if (search().enabled) drawBar(screen, g, font, theme, mouseX, mouseY);
 		if (hover != null) {
 			Panels.tooltip(g, font, hover, mouseX, mouseY);
-			// The screen has already drawn its own tooltips by now, so ours is drawn here.
-			g.extractDeferredElements(mouseX, mouseY, delta);
 		}
 	}
 
@@ -422,7 +435,7 @@ public final class ItemListOverlay {
 		int perPage = columns * (grid.h() / CELL);
 		int pages = Math.max(1, (items.size() + perPage - 1) / perPage);
 		page = Math.clamp(page, 0, pages - 1);
-		g.centeredText(font, Component.literal("<   " + (page + 1) + " / " + pages + "   >"),
+		Shade.centred(g, font, Component.literal("<   " + (page + 1) + " / " + pages + "   >"),
 			panel.x() + panel.w() / 2, panel.y() + 7, theme.accentAt(0));
 
 		Bounds box = group == null ? null : groupBox(screen, members(group).size());
@@ -448,7 +461,7 @@ public final class ItemListOverlay {
 		if (items.isEmpty()) {
 			String text = ItemRepo.problem() != null ? ItemRepo.problem()
 				: ItemRepo.items().isEmpty() ? "Loading…" : "Nothing found";
-			g.centeredText(font, Component.literal(text), panel.x() + panel.w() / 2, grid.y() + 8, theme.muted());
+			Shade.centred(g, font, Component.literal(text), panel.x() + panel.w() / 2, grid.y() + 8, theme.muted());
 		}
 
 		Foot foot = foot(panel, font);
@@ -492,7 +505,8 @@ public final class ItemListOverlay {
 			boolean active = i == chosen;
 			Draw.round(g, b.x(), b.y(), b.w(), b.h(), 6, active ? theme.accent()
 				: Draw.alpha(theme.surface(), b.has(mouseX, mouseY) ? 1f : 0.55f));
-			g.text(font, Component.literal(names[i]), b.x() + 5, b.y() + 2, active ? 0xFF101018 : theme.text());
+			g.text(font, Component.literal(names[i]), b.x() + 5, b.y() + 2, active ? Shade.pick(0xFF101018, 0xFFFFFFFF) : theme.text(),
+				!active && !Shade.light());
 		}
 	}
 
@@ -501,25 +515,25 @@ public final class ItemListOverlay {
 		Bounds bar = bar(screen);
 		Draw.round(g, bar.x(), bar.y(), bar.w(), bar.h(), 8, highlighting && search().inventory ? 0xFFFFCC22
 			: typing ? theme.accent() : Draw.alpha(theme.surface(), 1f));
-		Draw.round(g, bar.x() + 1, bar.y() + 1, bar.w() - 2, bar.h() - 2, 7, 0xFF0E1116);
+		Draw.round(g, bar.x() + 1, bar.y() + 1, bar.w() - 2, bar.h() - 2, 7, Shade.pick(0xFF0E1116, 0xFFC6C9D1));
 		String text = query;
 		while (font.width(text) > bar.w() - 20) text = text.substring(1);
 		if (typing && System.currentTimeMillis() / 500 % 2 == 0) text += "_";
 		boolean placeholder = query.isEmpty() && !typing;
-		g.text(font, Component.literal(placeholder ? "Search…" : text), bar.x() + 8, bar.y() + 4,
+		Shade.text(g, font, Component.literal(placeholder ? "Search…" : text), bar.x() + 8, bar.y() + 4,
 			placeholder ? theme.muted() : theme.text());
 
 		Bounds options = options(screen);
 		Draw.round(g, options.x(), options.y(), options.w(), options.h(), 8,
 			Draw.alpha(theme.surface(), options.has(mouseX, mouseY) ? 1f : 0.8f));
-		g.centeredText(font, Component.literal("⚙"), options.x() + 8, options.y() + 4, theme.accent());
+		Shade.centred(g, font, Component.literal("⚙"), options.x() + 8, options.y() + 4, theme.accent());
 
 		Double result = sum();
 		if (result != null) {
 			String answer = "= " + Panels.number(result);
 			int w = font.width(answer) + 12;
 			Panels.backing(g, bar.x() + bar.w() - w, bar.y() - 18, w, 15, 1f);
-			g.text(font, Component.literal(answer), bar.x() + bar.w() - w + 6, bar.y() - 14, theme.accent());
+			Shade.text(g, font, Component.literal(answer), bar.x() + bar.w() - w + 6, bar.y() - 14, theme.accent());
 		}
 	}
 
@@ -527,10 +541,10 @@ public final class ItemListOverlay {
 	private static void dim(Screen screen, GuiGraphicsExtractor g) {
 		ContainerScreenAccessor at = (ContainerScreenAccessor) screen;
 		for (Slot slot : ((AbstractContainerScreen<?>) screen).getMenu().slots) {
-			if (!slot.isActive() || matches(slot.getItem())) continue;
+			if (!slot.isActive() || SbMenus.leftOut(screen, slot) || matches(slot.getItem())) continue;
 			int x = at.sbbs$left() + slot.x;
 			int y = at.sbbs$top() + slot.y;
-			g.fill(x, y, x + 16, y + 16, 0xC0101014);
+			g.fill(x, y, x + 16, y + 16, Shade.pick(0xC0101014, 0xC0B4B7C0));
 		}
 	}
 
@@ -599,7 +613,7 @@ public final class ItemListOverlay {
 		for (Slot slot : ((AbstractContainerScreen<?>) screen).getMenu().slots) {
 			int x = at.sbbs$left() + slot.x;
 			int y = at.sbbs$top() + slot.y;
-			if (slot.isActive() && lastX >= x - 1 && lastX < x + 17 && lastY >= y - 1 && lastY < y + 17) {
+			if (slot.isActive() && !SbMenus.leftOut(screen, slot) && lastX >= x - 1 && lastX < x + 17 && lastY >= y - 1 && lastY < y + 17) {
 				return ItemRepo.get(skyBlockId(slot.getItem()));
 			}
 		}
@@ -646,7 +660,7 @@ public final class ItemListOverlay {
 				armed = false;
 			}
 			long now = System.currentTimeMillis();
-			if (event.button() == 1) {
+			if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
 				query = "";
 				searched();
 			} else if (search().inventory && now - searchClickedAt < 300) {
@@ -665,7 +679,7 @@ public final class ItemListOverlay {
 		if (!paneShown(screen)) return true;
 		ItemRepo.Entry e = pointed(screen);
 		if (e != null) {
-			if (event.button() == 0 || event.button() == 1) RecipeScreen.open(screen, e.id, event.button() == 1);
+			if (event.button() == InputConstants.MOUSE_BUTTON_LEFT || event.button() == InputConstants.MOUSE_BUTTON_RIGHT) RecipeScreen.open(screen, e.id, event.button() == InputConstants.MOUSE_BUTTON_RIGHT);
 			else pick(e);
 			return true;
 		}
@@ -680,7 +694,7 @@ public final class ItemListOverlay {
 		for (int i = 0; i < ORDERS.length; i++) {
 			if (!foot.orders().get(i).has(event.x(), event.y())) continue;
 			// Right click turns an order upside down.
-			if (event.button() == 1) c.ascending.set(i, !c.ascending.get(i));
+			if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) c.ascending.set(i, !c.ascending.get(i));
 			else c.order = i;
 			if (c.order == 2) BazaarPrices.refreshIfStale();
 			page = 0;
@@ -699,7 +713,7 @@ public final class ItemListOverlay {
 
 	/** Returns whether the key was ours: while typing, the inventory must not act on it. */
 	private static boolean key(Screen screen, KeyEvent event) {
-		if (!enabled()) return false;
+		if (!enabled() || ownScreen(screen)) return false;
 		boolean control = event.hasControlDown();
 		if (search().enabled && search().ctrlF && control && event.key() == InputConstants.KEY_F) {
 			setTyping(!typing);

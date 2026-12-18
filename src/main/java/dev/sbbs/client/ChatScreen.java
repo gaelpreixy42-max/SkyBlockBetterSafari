@@ -118,8 +118,16 @@ final class ChatScreen extends Screen {
 
 		int right = left + panelWidth - 10;
 		spot(g, theme, mouseX, mouseY, new Spot("Leave", right - 40, top + 5, 40, 16, this::leave));
+		// Pop-up and beep together: one button for being left alone.
+		SbbsConfig.ChatConfig chat = ConfigManager.get().chat;
+		boolean noisy = chat.notify || chat.sound;
+		spot(g, theme, mouseX, mouseY, new Spot(noisy ? "Notifs: on" : "Notifs: off", right - 112, top + 5, 68, 16, () -> {
+			chat.notify = !noisy;
+			chat.sound = !noisy;
+			ConfigManager.save();
+		}));
 		String state = ChatClient.connected() ? "§a● §r" + ChatClient.online() + " in the chat" : ChatClient.status();
-		g.text(font, Component.literal(state), right - 48 - font.width(state), top + 9,
+		g.text(font, Component.literal(state), right - 118 - font.width(state), top + 9,
 			ChatClient.connected() ? theme.text() : theme.muted());
 
 		drawLines(g, theme);

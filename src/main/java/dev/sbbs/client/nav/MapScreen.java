@@ -1,5 +1,6 @@
 package dev.sbbs.client.nav;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.sbbs.client.SafariLocation;
 import dev.sbbs.client.ui.Draw;
 import dev.sbbs.client.ui.Theme;
@@ -185,12 +186,12 @@ public final class MapScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		if (super.mouseClicked(event, doubled)) return true;
-		if (event.button() == 1) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
 			Navigator.stop();
 			marked = null;
 			return true;
 		}
-		if (event.button() == 0) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			pressed = true;
 			dragged = false;
 			pressX = event.x();
@@ -212,7 +213,7 @@ public final class MapScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		if (pressed && event.button() == 0) {
+		if (pressed && event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			pressed = false;
 			if (!dragged) {
 				SafariGraph.Node node = pick(event.x(), event.y());

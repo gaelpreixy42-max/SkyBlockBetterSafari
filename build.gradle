@@ -22,6 +22,7 @@ base {
 // The handful of calls that differ between game versions live in src/compat.
 def compat = 'src/compat/26.2/java'
 sourceSets.main.java.srcDir(compat)
+if (!prop('minecraft_version').startsWith('26.4')) sourceSets.main.java.srcDir('src/compat/pre264/java')
 
 // Minecraft 26.4 reshaped the screen and HUD drawing calls (the mouse and the frame time
 // come from the GuiGraphicsExtractor, not from parameters) and renamed the world render
@@ -31,18 +32,37 @@ if (prop('minecraft_version').startsWith('26.4')) {
 	def port = tasks.register('portSources', Sync) {
 		from('src/main/java')
 		into(ported)
+		// These two are written again for 26.4, in src/compat/26.4.
+		exclude 'dev/sbbs/mixin/ContainerMenuMixin.java', 'dev/sbbs/mixin/ContainerScreenAccessor.java'
 		filter { String line ->
 			line
 				.replaceAll(/extractRenderState\(GuiGraphicsExtractor (\w+), int (\w+), int (\w+), float (\w+)\) \{/,
 					'extractRenderState(GuiGraphicsExtractor $1) { int $2 = $1.mouseX(); int $3 = $1.mouseY(); float $4 = $1.partialTicks();')
 				.replaceAll(/extractRenderState\(GuiGraphicsExtractor (\w+), DeltaTracker (\w+)\) \{/,
 					'extractRenderState(GuiGraphicsExtractor $1) { DeltaTracker $2 = $1.deltaTracker();')
-				.replaceAll(/super\.extractRenderState\((\w+),[^;]*\);/, 'super.extractRenderState($1);')
+				.replaceAll(/\((GuiGraphicsExtractor) (\w+), int (\w+), int (\w+), float (\w+), CallbackInfo (\w+)\) \{/,
+					'(GuiGraphicsExtractor $2, CallbackInfo $6) { int $3 = $2.mouseX(); int $4 = $2.mouseY(); float $5 = $2.partialTicks();')
+				.replaceAll(/(\w+)\.extractRenderState\((g|graphics),[^;]*\);/, '$1.extractRenderState($2);')
+				.replaceAll(/extractBackground\((\w+),[^;]*\);/, 'extractBackground($1);')
+				.replace('extractDeferredElements(IIF)V', 'extractDeferredElements()V')
+				.replace('import net.minecraft.client.renderer.RenderPipelines;', 'import net.minecraft.client.gui.GuiPipeline;')
+				.replace('RenderPipelines.GUI_TEXTURED', 'GuiPipeline.TEXTURED')
+				.replace('getHoverName().visit(', 'getHoverName().visitUnbounded(')
+				.replace('new TooltipDisplay(false, hidden)', 'new TooltipDisplay(true, false, hidden)')
+				.replace('box.visible', 'box.isVisible()')
+				.replace('Minecraft.getInstance().mouseHandler.xpos() / window.getScreenWidth()', 'Minecraft.getInstance().mouseHandler.getScaledXPos(window) / window.getGuiScaledWidth()')
+				.replace('Minecraft.getInstance().mouseHandler.ypos() / window.getScreenHeight()', 'Minecraft.getInstance().mouseHandler.getScaledYPos(window) / window.getGuiScaledHeight()')
 				.replace('LevelRenderContext', 'LevelSubmitContext')
 		}
 	}
-	sourceSets.main.java.setSrcDirs([ported, compat])
+	sourceSets.main.java.setSrcDirs([ported, compat, 'src/compat/26.4/java'])
 	tasks.named('compileJava') { dependsOn port }
+	// The mixin that hides a redrawn menu's slot panes targets a different class here.
+	tasks.named('processResources') {
+		filesMatching('sbbs.mixins.json') {
+			filter { String line -> line.replace('"ScreenMixin", "ContainerMenuMixin",', '"ScreenMixin", "ContainerMenuMixin", "SlotWidgetMixin",') }
+		}
+	}
 }
 
 repositories {

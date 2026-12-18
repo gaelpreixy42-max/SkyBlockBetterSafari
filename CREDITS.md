@@ -33,7 +33,7 @@ https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO, used under the MIT li
 (Moulberry and contributors). It is not in the jar: the mod downloads it from GitHub and
 keeps it in the config folder.
 
-The way the item list, the search bar and the teleport smoothing behave follows
+The way the item list, the search bar, the redrawn menus and the teleport smoothing behave follows
 NotEnoughUpdates (https://github.com/NotEnoughUpdates/NotEnoughUpdates). Their code was
 written for SBBS, and their look is SBBS's own.
 

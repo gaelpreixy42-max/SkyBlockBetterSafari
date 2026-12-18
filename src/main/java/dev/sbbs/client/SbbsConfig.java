@@ -162,6 +162,14 @@ public class SbbsConfig extends Config {
 	@Expose
 	public SearchConfig search = new SearchConfig();
 
+	@Category(name = "SkyBlock menus", desc = "A cleaner look for SkyBlock's chest menus")
+	@Expose
+	public MenusConfig menus = new MenusConfig();
+
+	@Category(name = "Special menus", desc = "The menus laid out anew, one switch each")
+	@Expose
+	public LayoutsConfig layouts = new LayoutsConfig();
+
 	@Category(name = "Item effects", desc = "How SkyBlock items look and feel")
 	@Expose
 	public ItemsConfig items = new ItemsConfig();
@@ -1094,6 +1102,71 @@ public class SbbsConfig extends Config {
 		@Expose
 		public boolean copyResult = true;
 
+	}
+
+	public static class LayoutsConfig {
+
+		@ConfigOption(name = "Custom layouts", desc = "Lay SkyBlock menus out in the mod's own way. Off, every menu below keeps the game's arrangement, whatever its switch says.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean all = true;
+
+		@ConfigOption(name = "SkyBlock Menu", desc = "You and your armour on the left, the entries as named cards, your SkyBlock level and the small buttons underneath.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean skyblockMenu = true;
+
+		@ConfigOption(name = "Your Skills", desc = "A card for each skill, with its level and how far the next one is, and each skill's page with its levels along a winding path.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean skills = true;
+
+		@ConfigOption(name = "Storage", desc = "Every ender chest page and backpack on one screen, with a search. Click a page to open it. Pages show what they held when last opened.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean storage = true;
+
+		@ConfigOption(name = "Enchantment table", desc = "Your item and its enchantments, a card for each one on offer, and a search. One click on a card is one click in the game's menu.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean enchantTable = true;
+
+		@ConfigOption(name = "The Hex", desc = "Your item and its upgrades, a card with its price for each thing on offer, and a search. A purchase of a million coins or more has to be clicked twice.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean hex = true;
+	}
+
+	public static class MenusConfig {
+
+		@ConfigOption(name = "Redrawn menus", desc = "Hide the background panes of SkyBlock menus and draw their buttons, items and on/off switches in the mod's look.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean enabled = true;
+
+		@ConfigOption(name = "Hide useless inventory", desc = "Leave your inventory out of menus where it cannot be used, such as the SkyBlock Menu, skills and collections. Backpacks, bags and shops keep it. Needs redrawn menus.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean hideInventory = true;
+
+		@ConfigOption(name = "Fancy menus", desc = "Make the redrawn menus, the storage view, the enchantment table and the Hex see-through windows with a moving picture and frosted glass: gold in light, blue in dark.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean fancy = true;
+
+		/** The accent of the fancy look as 0xFFRRGGBB, or 0 for the one that goes with the picture. */
+		@Expose
+		public int fancyAccent = 0;
+
+		@ConfigOption(name = "Light or dark", desc = "For the redrawn menus, the storage view and the item list. Automatic is light or dark like your resource pack's chest screen.")
+		@ConfigEditorDropdown(values = {"Automatic", "Dark", "Light"})
+		@Expose
+		public int appearance = 1;
+
+		@ConfigOption(name = "Rarity colours", desc = "Tint the tile behind a SkyBlock item with the colour of its name.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean rarityColours = true;
 	}
 
 	public static class ItemsConfig {

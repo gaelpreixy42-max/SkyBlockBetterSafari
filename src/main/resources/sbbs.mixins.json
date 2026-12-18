@@ -3,7 +3,9 @@
 	"minVersion": "0.8",
 	"package": "dev.sbbs.mixin",
 	"compatibilityLevel": "JAVA_21",
-	"client": ["AvatarRendererMixin", "CameraMixin", "ContainerScreenAccessor",
+	"client": ["AvatarRendererMixin", "CameraMixin", "ContainerScreenAccessor", "ContainerScreenMixin",
+    "SlotAccessor",
+    "ScreenMixin", "ContainerMenuMixin",
     "ReiOverlayMixin", "TeleportPacketMixin", "ChatComponentMixin", "CritterModMixin", "FontMixin", "PlayerTabOverlayMixin"],
 	"injectors": {
 		"defaultRequire": 1
