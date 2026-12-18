@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download – SBBS</title>
+<meta name="description" content="Download SBBS for Minecraft 26.2, 26.3 and 26.4.">
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="./"><img src="img/logo.png" alt="">SBBS</a>
+  <nav>
+    <a href="./">Home</a>
+    <a class="on" href="download.html">Download</a>
+    <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari">GitHub</a>
+  </nav>
+</div></header>
+
+<main>
+<section><div class="wrap">
+  <h2>Download SBBS</h2>
+  <p class="note" id="status">Latest version: loading…</p>
+  <div class="versions" id="versions"></div>
+  <p class="note">Pick the file that matches your Minecraft version exactly. Files come straight from the
+    <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/releases">GitHub releases</a>.</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Install</h2>
+  <ol class="steps">
+    <li>Install <a href="https://fabricmc.net/use/installer/">Fabric Loader</a> 0.20 or newer for your Minecraft version.</li>
+    <li>Put <a href="https://modrinth.com/mod/fabric-api">Fabric API</a> and <a href="https://modrinth.com/mod/fabric-language-kotlin">Fabric Language Kotlin</a> in your <code>mods</code> folder. <a href="https://modrinth.com/mod/modmenu">Mod Menu</a> is optional.</li>
+    <li>Put the SBBS jar for your version in the same <code>mods</code> folder.</li>
+    <li>Start the game and join Hypixel. Type <code>/sbbs</code> to open the options.</li>
+  </ol>
+  <p class="note">You do not need Critter Mod: SBBS includes its features. If both are installed, SBBS switches Critter Mod off.</p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p>SBBS by GaelPreixy · MIT licence · Not affiliated with or endorsed by Hypixel, Mojang or Microsoft.</p>
+  <p><a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/PRIVACY.md">Privacy</a> · <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/CREDITS.md">Credits</a></p>
+</div></footer>
+
+<script>
+const REPO = "gaelpreixy42-max/SkyBlockBetterSafari";
+// Used if the GitHub API cannot be reached.
+const FALLBACK = {
+  tag: "v2.1.0",
+  assets: ["26.4", "26.3", "26.2"].map(mc => ({
+    name: `sbbs-2.1.0+mc${mc}.jar`,
+    size: mc === "26.4" ? 2931113 : mc === "26.3" ? 2925992 : 2925612,
+    url: `https://github.com/${REPO}/releases/download/v2.1.0/sbbs-2.1.0%2Bmc${mc}.jar`
+  }))
+};
+const NOTES = { "26.4": "Not yet tested in game", "26.3": "", "26.2": "" };
+
+function show(rel) {
+  const jars = rel.assets
+    .map(a => ({ a, m: /^sbbs-(.+)\+mc(\d+(?:\.\d+)*)\.jar$/.exec(a.name) }))
+    .filter(x => x.m)
+    .sort((x, y) => y.m[2].localeCompare(x.m[2], undefined, { numeric: true }));
+  const box = document.getElementById("versions");
+  box.innerHTML = "";
+  for (const { a, m } of jars) {
+    const row = document.createElement("div");
+    row.className = "ver";
+    const note = NOTES[m[2]];
+    row.innerHTML = `<div class="mc">Minecraft ${m[2]}<small>SBBS ${m[1]}</small></div>
+      <div class="meta">${a.name} · ${(a.size / 1048576).toFixed(1)} MB${note ? `<span class="tag warn">${note}</span>` : ""}</div>
+      <a class="btn primary" href="${a.url}">Download</a>`;
+    box.appendChild(row);
+  }
+  document.getElementById("status").textContent = "Latest version: " + rel.tag;
+}
+
+fetch(`https://api.github.com/repos/${REPO}/releases/latest`)
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(j => show({ tag: j.tag_name, assets: j.assets.map(a => ({ name: a.name, size: a.size, url: a.browser_download_url })) }))
+  .catch(() => show(FALLBACK));
+</script>
+</body>
+</html>
