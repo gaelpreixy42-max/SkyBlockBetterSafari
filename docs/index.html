@@ -7,69 +7,141 @@
 <meta name="description" content="SBBS is a client-side Fabric mod for Hypixel SkyBlock: item list with recipes, custom menus, smooth teleports and a full Critter Safari companion.">
 <meta property="og:title" content="SBBS – SkyBlock Better Stats">
 <meta property="og:description" content="Item list, custom menus, smooth teleports and a full Critter Safari companion for Hypixel SkyBlock.">
-<meta property="og:image" content="img/1-hud-editor.jpg">
+<meta property="og:image" content="img/skyblock-menu.png">
+<meta name="theme-color" content="#0a0306">
 <link rel="icon" href="img/logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="nav"><div class="wrap">
-  <a class="brand" href="./"><img src="img/logo.png" alt="">SBBS</a>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="./"><img src="img/logo.png" alt=""><strong>SBBS</strong></a>
   <nav>
-    <a class="on" href="./">Home</a>
-    <a href="download.html">Download</a>
+    <a href="#features">Features</a>
+    <a href="#menus">Menus</a>
+    <a href="#screenshots">Screenshots</a>
     <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari">GitHub</a>
+    <a class="cta" href="download.html">Download</a>
   </nav>
 </div></header>
 
 <main>
-<div class="wrap hero">
+<div class="wrap hero" id="home">
   <img class="logo" src="img/logo.png" alt="SBBS logo">
-  <h1>SkyBlock <span>Better Stats</span></h1>
-  <p>A client-side Fabric mod for Hypixel SkyBlock: an item list with recipes, redrawn menus you can rearrange, smooth teleports and a full companion for the Critter Safari.</p>
-  <div class="btns">
-    <a class="btn primary" href="download.html">Download</a>
-    <a class="btn" href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari">View on GitHub</a>
+  <div class="kicker">Fabric mod · Hypixel SkyBlock</div>
+  <h1>SkyBlock <em>Better Stats</em></h1>
+  <p class="lead">An item list with recipes, redrawn menus you can rearrange, smooth teleports and a full companion for the Critter Safari.</p>
+  <div class="actions">
+    <a class="btn primary big" href="download.html">Download</a>
+    <a class="btn big" href="#features">Discover</a>
   </div>
+  <div class="chips">
+    <span class="chip">Minecraft <b>26.4</b></span>
+    <span class="chip">Minecraft <b>26.3</b></span>
+    <span class="chip">Minecraft <b>26.2</b></span>
+    <span class="chip">Client-side · <b>Fabric</b></span>
+    <span class="chip"><b>Free</b> · MIT</span>
+  </div>
+  <div class="showcase reveal"><div class="frame"><img src="img/1-hud-editor.jpg" alt="SBBS in game with its movable HUD"></div></div>
 </div>
 
-<section><div class="wrap">
-  <h2>What it does</h2>
+<section id="features"><div class="wrap">
+  <div class="head reveal">
+    <div class="kicker">Features</div>
+    <h2>Everything SkyBlock needs, nothing it doesn't</h2>
+    <p>Every feature can be turned off in the options (<code>/sbbs</code>).</p>
+  </div>
   <div class="grid">
-    <div class="card"><h3>Item list &amp; recipes</h3><p>A searchable item list next to any inventory. Left click shows recipes, right click shows uses.</p></div>
-    <div class="card"><h3>Custom menus</h3><p>Redrawn SkyBlock Menu, Skills, Storage, Enchanting Table and Hex, with a layout editor to move, resize, add and hide buttons.</p></div>
-    <div class="card"><h3>Fancy look</h3><p>Light and dark themes, a wallpaper and an accent colour of your choice that tints the whole interface.</p></div>
-    <div class="card"><h3>Smooth teleports</h3><p>Aspect of the End, of the Void, of the Leech, etherwarp and Wither blades, each can be turned off.</p></div>
-    <div class="card"><h3>Critter Safari</h3><p>Routes to every hiding place, a Safari map, a Hideyho finder, a field guide HUD and run tracking.</p></div>
-    <div class="card"><h3>Party finder &amp; chat</h3><p>Safari adverts with a join button, and an optional chat for everyone who uses the mod.</p></div>
-    <div class="card"><h3>Profit tracking</h3><p>Shards, Safari Essence and Rainbow Feathers at bazaar prices, with coins per hour.</p></div>
-    <div class="card"><h3>Movable HUD</h3><p>Drag any panel, scroll to resize it, choose which ones you want.</p></div>
+    <div class="card reveal"><span class="ico">🔎</span><h3>Item list &amp; recipes</h3><p>A searchable item list next to any inventory. Left click shows recipes, right click shows uses.</p></div>
+    <div class="card reveal"><span class="ico">🧭</span><h3>Custom menus</h3><p>Redrawn SkyBlock Menu, Skills, Storage, Enchanting Table and Hex, with a layout editor.</p></div>
+    <div class="card reveal"><span class="ico">🎨</span><h3>Fancy look</h3><p>Light and dark themes, a wallpaper and an accent colour that tints the whole interface.</p></div>
+    <div class="card reveal"><span class="ico">⚡</span><h3>Smooth teleports</h3><p>Aspect of the End, of the Void, of the Leech, etherwarp and Wither blades.</p></div>
+    <div class="card reveal"><span class="ico">🦎</span><h3>Critter Safari</h3><p>Routes to every hiding place, a Safari map, a Hideyho finder and a field guide HUD.</p></div>
+    <div class="card reveal"><span class="ico">👥</span><h3>Party finder &amp; chat</h3><p>Safari adverts with a join button, and an optional chat for everyone who uses the mod.</p></div>
+    <div class="card reveal"><span class="ico">💰</span><h3>Profit tracking</h3><p>Shards, Safari Essence and Rainbow Feathers at bazaar prices, with coins per hour.</p></div>
+    <div class="card reveal"><span class="ico">🧩</span><h3>Movable HUD</h3><p>Drag any panel, scroll to resize it, and choose which ones you want to see.</p></div>
   </div>
 </div></section>
 
-<section><div class="wrap">
-  <h2>Screenshots</h2>
+<section id="menus"><div class="wrap">
+  <div class="head reveal">
+    <div class="kicker">Menus</div>
+    <h2>Your menus, your way</h2>
+    <p>The vanilla chests are redrawn, and a small editor lets you lay them out as you like.</p>
+  </div>
+
+  <div class="row reveal">
+    <div class="pic"><div class="frame"><img src="img/skyblock-menu.png" alt="Custom SkyBlock Menu" loading="lazy"></div></div>
+    <div>
+      <div class="kicker">Layout editor</div>
+      <h3>Move, resize, add</h3>
+      <p>Open the gear next to a menu in the options to drag buttons around, resize them, hide the ones you never use and add your own.</p>
+      <ul>
+        <li>Pick an icon for each new button</li>
+        <li>Open a menu entry, run a command, or do nothing</li>
+        <li>One click on Reset brings the original layout back</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="row reveal">
+    <div class="pic"><div class="frame"><img src="img/storage.png" alt="Custom Storage menu" loading="lazy"></div></div>
+    <div>
+      <div class="kicker">Storage, Enchanting, Hex</div>
+      <h3>Clearer than a chest</h3>
+      <p>Storage, the Enchanting Table and Hex get their own drawn screens, with the same editor and a live preview of the layout.</p>
+    </div>
+  </div>
+
+  <div class="row reveal">
+    <div class="pic"><div class="frame crop"><img src="img/item-list.png" alt="Item list" loading="lazy"></div></div>
+    <div>
+      <div class="kicker">Item list</div>
+      <h3>Every item, one search away</h3>
+      <p>A list on the right of any inventory, with a search bar, filters and a calculator. Left click shows recipes, right click shows uses.</p>
+    </div>
+  </div>
+
+  <div class="row reveal">
+    <div class="pic"><div class="frame"><img src="img/recipes.png" alt="Recipe helper" loading="lazy"></div></div>
+    <div>
+      <div class="kicker">Recipes</div>
+      <h3>Find how it's made</h3>
+      <p>Press <code>R</code> on any item to see how it is crafted, <code>U</code> to see what it is used for. Data comes from the NotEnoughUpdates repository.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="screenshots"><div class="wrap">
+  <div class="head reveal">
+    <div class="kicker">Screenshots</div>
+    <h2>See it in game</h2>
+    <p>Click a picture to enlarge it.</p>
+  </div>
   <div class="shots">
-    <figure><img src="img/skyblock-menu.png" alt="Custom SkyBlock Menu" loading="lazy"><figcaption>The redrawn SkyBlock Menu.</figcaption></figure>
-    <figure><img src="img/storage.png" alt="Custom Storage menu" loading="lazy"><figcaption>Custom Storage menu.</figcaption></figure>
-    <figure><img src="img/enchanting.png" alt="Custom Enchanting Table" loading="lazy"><figcaption>Custom Enchanting Table.</figcaption></figure>
-    <figure><img src="img/item-list.png" alt="Item list" loading="lazy"><figcaption>The item list.</figcaption></figure>
-    <figure><img src="img/recipes.png" alt="Recipe helper" loading="lazy"><figcaption>Recipe helper.</figcaption></figure>
-    <figure><img src="img/1-hud-editor.jpg" alt="Movable HUD" loading="lazy"><figcaption>Movable HUD: drag any panel and scroll to resize it.</figcaption></figure>
-    <figure><img src="img/3-navigation-targets.jpg" alt="Routes and targets" loading="lazy"><figcaption>Routes and targets in the cavern.</figcaption></figure>
-    <figure><img src="img/5-options-profit.jpg" alt="Options and profit" loading="lazy"><figcaption>The options screen, here the Profit page.</figcaption></figure>
+    <figure class="reveal"><img src="img/enchanting.png" alt="Custom Enchanting Table" loading="lazy"><figcaption>Custom Enchanting Table.</figcaption></figure>
+    <figure class="reveal"><img src="img/1-hud-editor.jpg" alt="Movable HUD" loading="lazy"><figcaption>Movable HUD: drag any panel and scroll to resize it.</figcaption></figure>
+    <figure class="reveal"><img src="img/3-navigation-targets.jpg" alt="Routes and targets" loading="lazy"><figcaption>Routes and targets in the cavern.</figcaption></figure>
+    <figure class="reveal"><img src="img/2-armor-and-tag.jpg" alt="Show my armor and the SBBS tag" loading="lazy"><figcaption>Show my armor, next to the animated [SBBS] tag.</figcaption></figure>
+    <figure class="reveal"><img src="img/4-missing-players-warning.jpg" alt="Missing players warning" loading="lazy"><figcaption>Missing players warning on arrival.</figcaption></figure>
+    <figure class="reveal"><img src="img/5-options-profit.jpg" alt="Options and profit" loading="lazy"><figcaption>The options screen, here the Profit page.</figcaption></figure>
   </div>
 </div></section>
 
 <section><div class="wrap">
-  <h2>Good to know</h2>
-  <div class="card">
-    <p>SBBS is built on <a href="https://github.com/MrCloudy2/critterMod">Critter Mod</a> by MrCloudy2 (MIT) and includes its features, so you do not need to install it. Not affiliated with or endorsed by Hypixel, Mojang or Microsoft. Use it at your own risk and check Hypixel's rules on modifications. See <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/PRIVACY.md">what the mod sends and why</a>.</p>
+  <div class="final reveal">
+    <h2>Ready to try it?</h2>
+    <p>Free and open source. Pick the file for your Minecraft version and drop it in your <code>mods</code> folder.</p>
+    <div class="actions"><a class="btn primary big" href="download.html">Go to the download page</a></div>
   </div>
 </div></section>
 </main>
 
 <footer><div class="wrap">
-  <p>SBBS by GaelPreixy · MIT licence · <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/CREDITS.md">Credits</a> · <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/PRIVACY.md">Privacy</a></p>
+  <p>SBBS by GaelPreixy · MIT licence · Built on <a href="https://github.com/MrCloudy2/critterMod">Critter Mod</a> by MrCloudy2 · <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/CREDITS.md">Credits</a> · <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/PRIVACY.md">Privacy</a></p>
+  <p>Not affiliated with or endorsed by Hypixel, Mojang or Microsoft. Use it at your own risk and check Hypixel's rules on modifications.</p>
 </div></footer>
+
+<div class="lightbox" id="lightbox"><img alt=""></div>
+<script src="app.js"></script>
 </body>
 </html>

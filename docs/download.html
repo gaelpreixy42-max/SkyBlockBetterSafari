@@ -5,31 +5,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Download – SBBS</title>
 <meta name="description" content="Download SBBS for Minecraft 26.2, 26.3 and 26.4.">
+<meta name="theme-color" content="#0a0306">
 <link rel="icon" href="img/logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="nav"><div class="wrap">
-  <a class="brand" href="./"><img src="img/logo.png" alt="">SBBS</a>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="./"><img src="img/logo.png" alt=""><strong>SBBS</strong></a>
   <nav>
-    <a href="./">Home</a>
-    <a class="on" href="download.html">Download</a>
+    <a href="./#features">Features</a>
+    <a href="./#menus">Menus</a>
+    <a href="./#screenshots">Screenshots</a>
     <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari">GitHub</a>
+    <a class="cta" href="download.html">Download</a>
   </nav>
 </div></header>
 
 <main>
-<section><div class="wrap">
-  <h2>Download SBBS</h2>
-  <p class="note" id="status">Latest version: loading…</p>
-  <div class="versions" id="versions"></div>
+<div class="wrap page-head">
+  <div class="kicker">Download</div>
+  <h1>Get <em>SBBS</em></h1>
+  <p class="lead" id="status" style="color:var(--muted)">Latest version: loading…</p>
+</div>
+
+<section style="padding-top:20px"><div class="wrap">
+  <div class="versions reveal" id="versions"></div>
   <p class="note">Pick the file that matches your Minecraft version exactly. Files come straight from the
     <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/releases">GitHub releases</a>.</p>
 </div></section>
 
-<section><div class="wrap">
-  <h2>Install</h2>
-  <ol class="steps">
+<section style="padding-top:20px"><div class="wrap">
+  <div class="head reveal"><div class="kicker">Install</div><h2>Four steps</h2></div>
+  <ol class="steps reveal">
     <li>Install <a href="https://fabricmc.net/use/installer/">Fabric Loader</a> 0.20 or newer for your Minecraft version.</li>
     <li>Put <a href="https://modrinth.com/mod/fabric-api">Fabric API</a> and <a href="https://modrinth.com/mod/fabric-language-kotlin">Fabric Language Kotlin</a> in your <code>mods</code> folder. <a href="https://modrinth.com/mod/modmenu">Mod Menu</a> is optional.</li>
     <li>Put the SBBS jar for your version in the same <code>mods</code> folder.</li>
@@ -40,10 +47,11 @@
 </main>
 
 <footer><div class="wrap">
-  <p>SBBS by GaelPreixy · MIT licence · Not affiliated with or endorsed by Hypixel, Mojang or Microsoft.</p>
-  <p><a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/PRIVACY.md">Privacy</a> · <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/CREDITS.md">Credits</a></p>
+  <p>SBBS by GaelPreixy · MIT licence · <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/PRIVACY.md">Privacy</a> · <a href="https://github.com/gaelpreixy42-max/SkyBlockBetterSafari/blob/v2/CREDITS.md">Credits</a></p>
+  <p>Not affiliated with or endorsed by Hypixel, Mojang or Microsoft.</p>
 </div></footer>
 
+<script src="app.js"></script>
 <script>
 const REPO = "gaelpreixy42-max/SkyBlockBetterSafari";
 // Used if the GitHub API cannot be reached.
