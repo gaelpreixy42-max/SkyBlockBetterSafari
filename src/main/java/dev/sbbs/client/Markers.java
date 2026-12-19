@@ -19,6 +19,9 @@ public final class Markers {
 	 */
 	private static final java.util.Set<String> HARD_TO_FIND = java.util.Set.of("Bloodbat");
 
+	/** Label of a possible Hideyho hiding place. */
+	public static final String HIDEYHO_SPOT = "Hideyho Spot";
+
 	/** How a marker is drawn. */
 	public enum Style {
 		/** Through the terrain, with its name and distance floating above it. */
@@ -99,9 +102,19 @@ public final class Markers {
 			|| display.hideonwallEverywhere && SafariLocation.inSafari())) {
 			for (HideonwallSpots.Perch perch : HideonwallSpots.perches()) {
 				boolean here = perch.state() == HideonwallSpots.State.OCCUPIED;
-				markers.add(block(perch.pos(), here ? "Hideonwall" : "Hideonwall perch",
+				markers.add(block(perch.pos(), here ? "Hideonwall" : "Hideonwall Spot",
 					here ? Colours.argb(display.hideonwallFoundColour, 0xFF55FF55)
 						: Colours.argb(display.hideonwallColour, 0xFFAA55FF)));
+			}
+		}
+
+		// Hideyho's hiding places, shown without having to talk to him first. Fixed spots
+		// from the path data, so like the perches they mean "he may be here", nothing more.
+		if (display.highlightHideyhoSpots && biome == SafariBiome.HAUNTED) {
+			int colour = Colours.argb(display.hideyhoSpotColour, 0xFFFF7733);
+			for (dev.sbbs.data.SafariGraph.Node node : dev.sbbs.data.SafariGraph.tagged("hideyho")) {
+				markers.add(block(new BlockPos((int) Math.floor(node.x), (int) Math.floor(node.y),
+					(int) Math.floor(node.z)), HIDEYHO_SPOT, colour));
 			}
 		}
 
@@ -143,7 +156,7 @@ public final class Markers {
 		for (Marker marker : markers) {
 			if (marker.style() != Style.WAYPOINT) continue;
 			// Shown from afar, but not what you should be sent to from another biome.
-			if (marker.label().equals("Hideonwall perch") && SafariLocation.biome() != SafariBiome.HAUNTED) continue;
+			if (marker.label().equals("Hideonwall Spot") && SafariLocation.biome() != SafariBiome.HAUNTED) continue;
 			double distance = marker.box().getCenter().distanceToSqr(from);
 			if (distance <= bestDistance) {
 				best = marker;

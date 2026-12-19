@@ -104,7 +104,20 @@ public final class SbbsCommand {
 					.then(ClientCommands.argument("name", StringArgumentType.word()).executes(ctx -> {
 						ChatClient.rule("unban", StringArgumentType.getString(ctx, "name"), null);
 						return 1;
-					}))))
+					})))
+				// Pins a line at the top of everyone's chat, even older versions'.
+				.then(ClientCommands.literal("pin")
+					.requires(source -> AdminScreen.isCreator())
+					.then(ClientCommands.argument("text", StringArgumentType.greedyString()).executes(ctx -> {
+						ChatClient.pin(StringArgumentType.getString(ctx, "text"));
+						return 1;
+					})))
+				.then(ClientCommands.literal("unpin")
+					.requires(source -> AdminScreen.isCreator())
+					.executes(ctx -> {
+						ChatClient.pin(null);
+						return 1;
+					})))
 			.then(ClientCommands.literal("text").executes(ctx -> {
 				summary(ctx.getSource());
 				return 1;

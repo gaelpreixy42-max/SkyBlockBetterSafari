@@ -65,6 +65,12 @@ const TAG = /^[A-Z]{2,8}$/;
 const FORGET_NAMES = 30 * DAY;
 /** Nobody else may be called this, whatever their game says. */
 const CREATOR_NAME = "gaelpreixy";
+
+/**
+ * The creator's pinned line, shown until they change or remove it. Used when none has been
+ * set, so it is up from the first deploy without anyone having to be in the game.
+ */
+const DEFAULT_PIN = "NEW WEBSITE : https://gaelpreixy42-max.github.io/SkyBlockBetterSafari/ (v2 available)";
 /** Control characters, the section sign that makes colours, and text direction marks. */
 const UNWANTED = /[\u0000-\u001f\u007f-\u009f§​-‏‪-‮⁦-⁩]/g;
 
@@ -161,6 +167,8 @@ export class Counter extends DurableObject {
 		this.sql.exec("CREATE TABLE IF NOT EXISTS bans (uuid TEXT PRIMARY KEY, name TEXT)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS parties (uuid TEXT PRIMARY KEY, name TEXT, goal TEXT, note TEXT, open INTEGER, seen INTEGER)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS adverts (name TEXT PRIMARY KEY, shown TEXT, open INTEGER, seen INTEGER)");
+		// One row, k = 1, once the creator has pinned or unpinned something. An empty text is "unpinned".
+		this.sql.exec("CREATE TABLE IF NOT EXISTS pin (k INTEGER PRIMARY KEY, text TEXT, time INTEGER)");
 		/** Who asked whom to join, lately. Lost when the object sleeps, which only lets someone ask again. */
 		this.asks = new Map();
 		this.sweptAt = 0;
@@ -353,6 +361,35 @@ export class Counter extends DurableObject {
 		return this.rows("SELECT tag FROM tags WHERE uuid = ?", uuid)[0]?.tag ?? "USER";
 	}
 
+	/** The pinned line, or an empty string when there is none. */
+	pinned() {
+		const [row] = this.rows("SELECT text FROM pin WHERE k = 1");
+		return row ? row.text : DEFAULT_PIN;
+	}
+
+	/**
+	 * The pinned line as a chat line of the creator's, flagged {@code pin}.
+	 *
+	 * <p>Versions that know nothing of pins show it as an ordinary line from the owner, which is
+	 * how they see it at all; newer ones take the flag and keep it at the top instead.
+	 */
+	pinLine(now) {
+		const text = this.pinned();
+		if (!text) return null;
+		const [{ latest }] = this.rows("SELECT COALESCE(MAX(id), 0) AS latest FROM chat");
+		return { id: Math.max(now, latest + 1), uuid: CREATOR, name: "GaelPreixy", tag: "OWNER", text, time: now, pin: true };
+	}
+
+	/** The creator pins a line, or takes it down. Everyone in the chat is told. */
+	setPin(socket, said, now) {
+		const text = said.t === "pin" ? clean(said.text, CHAT_LENGTH) : "";
+		if (said.t === "pin" && !text) return this.tell([socket], { t: "notice", text: "Say what to pin: /sbbs pin <text>." });
+		this.sql.exec("INSERT OR REPLACE INTO pin (k, text, time) VALUES (1, ?, ?)", text, now);
+		const line = this.pinLine(now);
+		this.tell(this.open(), line ? { t: "msg", ...line } : { t: "pin", text: "" });
+		this.tell([socket], { t: "notice", text: text ? "Pinned." : "Unpinned." });
+	}
+
 	/** Says how many are in the chat to everyone in it. */
 	headcount() {
 		const sockets = this.open();
@@ -411,6 +448,9 @@ export class Counter extends DurableObject {
 		server.serializeAttachment({ uuid: session.uuid, name, last: 0 });
 		const history = this.rows("SELECT id, uuid, name, tag, text, time FROM chat ORDER BY id DESC LIMIT ?",
 			CHAT_HISTORY).reverse();
+		// Last, so that it is the newest line of the history: what a version without pins shows.
+		const pin = this.pinLine(now);
+		if (pin) history.push(pin);
 		server.send(JSON.stringify({ t: "hello", uuid: session.uuid, name, tag: this.tagOf(session.uuid), history }));
 		this.headcount();
 		return new Response(null, { status: 101, webSocket: client });
@@ -430,6 +470,7 @@ export class Counter extends DurableObject {
 		}
 		if (said.t === "msg") this.say(socket, me, said.text, now);
 		else if (me.uuid === CREATOR && ["tag", "ban", "unban"].includes(said.t)) this.rule(socket, said);
+		else if (me.uuid === CREATOR && ["pin", "unpin"].includes(said.t)) this.setPin(socket, said, now);
 		else if (["pf", "pget", "plist", "punlist", "ask", "advert", "claim"].includes(said.t)) this.finder(socket, me, said, now);
 	}
 

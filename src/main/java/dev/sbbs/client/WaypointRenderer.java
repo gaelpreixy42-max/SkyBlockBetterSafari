@@ -62,7 +62,9 @@ public final class WaypointRenderer {
 		List<Markers.Marker> goals = Markers.collect().stream()
 			.filter(m -> m.style() == Markers.Style.WAYPOINT)
 			.filter(m -> m.box().getCenter().distanceTo(at) <= guide.maxDistance)
-			.filter(m -> !m.label().equals("Hideonwall perch") || SafariLocation.biome() == SafariBiome.HAUNTED)
+			.filter(m -> !m.label().equals("Hideonwall Spot") || SafariLocation.biome() == SafariBiome.HAUNTED)
+			// Twenty spots would only clutter the tracers; they are marked, not led to.
+			.filter(m -> !m.label().equals(Markers.HIDEYHO_SPOT))
 			.toList();
 		if (goals.isEmpty()) {
 			leads = List.of();

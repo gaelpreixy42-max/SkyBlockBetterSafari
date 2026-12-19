@@ -297,6 +297,14 @@ public class SbbsConfig extends Config {
 		@Expose
 		public boolean highlightHideonwalls = true;
 
+		@ConfigOption(
+			name = "Highlight Hideyho spots",
+			desc = "Always mark the places Hideyho hides in the Haunted biome, without talking to him first.\n" +
+				"§7Known hiding places, not a sighting: he is in one of them, or none yet.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean highlightHideyhoSpots = true;
+
 		@ConfigOption(name = "Hideonwall from anywhere", desc = "Show the perch waypoints through walls from the whole Safari, not only the Haunted biome.")
 		@ConfigEditorBoolean
 		@Expose
@@ -492,6 +500,12 @@ public class SbbsConfig extends Config {
 		@ConfigAccordionId(id = COLOURS)
 		@Expose
 		public String hideonwallColour = colour(0xAA, 0x55, 0xFF);
+
+		@ConfigOption(name = "Hideyho spots", desc = "")
+		@ConfigEditorColour
+		@ConfigAccordionId(id = COLOURS)
+		@Expose
+		public String hideyhoSpotColour = colour(0xFF, 0x77, 0x33);
 
 		@ConfigOption(name = "Hideonwall found", desc = "")
 		@ConfigEditorColour
@@ -1243,7 +1257,7 @@ public class SbbsConfig extends Config {
 				"once a minute each. Off: you get an [Invite] button instead.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean autoInvite = true;
+		public boolean autoInvite = false;
 
 		// Each announcement chooses its own audience: a party wants the encounter
 		// stages, while a Macaw or a spare trade is worth the whole island hearing.

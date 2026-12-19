@@ -73,6 +73,8 @@ public final class ChatClient {
 	private static int online;
 	private static int unread;
 	private static String myUuid = "";
+	/** The owner's pinned line, kept at the top of the chat, or empty. */
+	private static String pinned = "";
 	/** Writes are chained: the socket takes one at a time. */
 	private static CompletableFuture<?> writing = CompletableFuture.completedFuture(null);
 
@@ -110,6 +112,11 @@ public final class ChatClient {
 		return shown;
 	}
 
+	/** The line the owner pinned, or an empty string. */
+	static String pinned() {
+		return pinned;
+	}
+
 	static String myUuid() {
 		return myUuid;
 	}
@@ -140,6 +147,7 @@ public final class ChatClient {
 		lines.clear();
 		lastId = 0;
 		unread = 0;
+		pinned = "";
 	}
 
 	static void mute(String name, boolean muted) {
@@ -380,10 +388,21 @@ public final class ChatClient {
 					status = "Connected";
 					failures = 0;
 					PartyBoard.onConnected();
-					JsonArray history = said.getAsJsonArray("history");
-					for (JsonElement element : history) add(read(element.getAsJsonObject()), false);
+						// Only what the server sends now: a pin it no longer holds is gone.
+						pinned = "";
+						JsonArray history = said.getAsJsonArray("history");
+						for (JsonElement element : history) {
+							JsonObject entry = element.getAsJsonObject();
+							if (isPin(entry)) pinned = clean(entry.get("text").getAsString());
+							else add(read(entry), false);
+						}
 				}
-				case "msg" -> add(read(said), true);
+				case "msg" -> {
+					// A pin travels as a line of the owner's, so that older versions show it too.
+					if (isPin(said)) pinned = clean(said.get("text").getAsString());
+					else add(read(said), true);
+				}
+				case "pin" -> pinned = clean(said.get("text").getAsString());
 				case "online" -> online = said.get("n").getAsInt();
 				case "notice" -> {
 					// Only the creator is ever told anything: the answer to a command of theirs.
@@ -401,6 +420,10 @@ public final class ChatClient {
 		} catch (RuntimeException malformed) {
 			SBBS.LOGGER.debug("Chat line not understood: {}", malformed.toString());
 		}
+	}
+
+	private static boolean isPin(JsonObject said) {
+		return said.has("pin") && said.get("pin").getAsBoolean();
 	}
 
 	private static Line read(JsonObject said) {
@@ -483,6 +506,19 @@ public final class ChatClient {
 		}
 		lines.add(new Line(0, "", "", "", "> /" + clean(command), Kind.COMMAND));
 		client.player.connection.sendCommand(command);
+	}
+
+	/** The creator pins a line to the top of everyone's chat, or {@code null} takes it down. */
+	static void pin(String text) {
+		WebSocket current = socket;
+		if (current == null || !connected()) {
+			Chat.say("§cThe chat is not connected.");
+			return;
+		}
+		JsonObject said = new JsonObject();
+		said.addProperty("t", text == null ? "unpin" : "pin");
+		if (text != null) said.addProperty("text", text);
+		write(current, said.toString());
 	}
 
 	/** The creator's commands: {@code tag}, {@code ban}, {@code unban}. The server decides who may. */

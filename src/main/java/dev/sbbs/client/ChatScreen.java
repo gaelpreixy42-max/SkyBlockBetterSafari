@@ -162,6 +162,20 @@ final class ChatScreen extends Screen {
 		int areaBottom = top + panelHeight - INPUT - 18;
 		List<ChatClient.Line> lines = ChatClient.visible();
 
+		// The owner's pinned line stays above the scrolling part, whatever is said below it.
+		String pinned = ChatClient.pinned();
+		if (!pinned.isEmpty()) {
+			List<FormattedCharSequence> rows = font.split(
+				Component.literal("§6§lPINNED §r§f" + pinned), areaWidth - 8);
+			int shown = Math.min(rows.size(), 3);
+			int boxHeight = shown * LINE + 6;
+			Draw.round(g, areaLeft - 2, areaTop, areaWidth + 6, boxHeight, 3, 0xFF3A2A12);
+			for (int row = 0; row < shown; row++) {
+				g.text(font, rows.get(row), areaLeft + 2, areaTop + 3 + row * LINE, 0xFFFFFFFF);
+			}
+			areaTop += boxHeight + 3;
+		}
+
 		if (heightsFor != areaWidth) {
 			heights.clear();
 			heightsFor = areaWidth;
