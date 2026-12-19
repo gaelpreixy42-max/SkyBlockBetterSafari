@@ -47,7 +47,7 @@ final class ChatLinks {
 			out.append(plain(text.substring(from, matcher.start()), colour));
 			// Red when the address is not encrypted, so that it stands out from the blue ones.
 			int shade = "http".equalsIgnoreCase(uri.getScheme()) ? INSECURE : LINK;
-			out.append(Component.literal(address).withStyle(Style.EMPTY.withColor(shade).withUnderlined(true)
+			out.append(Component.literal(address).withStyle(Style.EMPTY.withColor(shade).withBold(false).withUnderlined(true)
 				.withClickEvent(new ClickEvent.OpenUrl(uri))));
 			from = end;
 		}

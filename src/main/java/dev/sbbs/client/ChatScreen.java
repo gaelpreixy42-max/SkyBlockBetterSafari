@@ -173,7 +173,8 @@ final class ChatScreen extends Screen {
 		String pinned = ChatClient.pinned();
 		if (!pinned.isEmpty()) {
 			List<FormattedCharSequence> wrapped = font.split(
-				Component.literal("PINNED ").withStyle(Style.EMPTY.withColor(0xFFAA00).withBold(true))
+				Component.empty()
+					.append(Component.literal("PINNED ").withStyle(Style.EMPTY.withColor(0xFFAA00).withBold(true)))
 					.append(ChatLinks.linkify(pinned, WHITE)), areaWidth - 8);
 			int shown = Math.min(wrapped.size(), 3);
 			int boxHeight = shown * LINE + 6;
@@ -320,7 +321,7 @@ final class ChatScreen extends Screen {
 				return true;
 			}
 		}
-		if (event.button() == 0) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
 			Style style = styleAt(event.x(), event.y());
 			if (style != null && style.getClickEvent() instanceof ClickEvent.OpenUrl link) {
 				ChatLinks.open(this, link.uri());
