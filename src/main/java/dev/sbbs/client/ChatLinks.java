@@ -25,6 +25,8 @@ final class ChatLinks {
 
 	private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"]+", Pattern.CASE_INSENSITIVE);
 	private static final int LINK = 0x55AAFF;
+	/** An {@code http} address, which is not encrypted. */
+	private static final int INSECURE = 0xFF5555;
 	private static final int MOST = 300;
 
 	private ChatLinks() {
@@ -43,7 +45,9 @@ final class ChatLinks {
 			if (uri == null) continue;
 			int end = matcher.start() + address.length();
 			out.append(plain(text.substring(from, matcher.start()), colour));
-			out.append(Component.literal(address).withStyle(Style.EMPTY.withColor(LINK).withUnderlined(true)
+			// Red when the address is not encrypted, so that it stands out from the blue ones.
+			int shade = "http".equalsIgnoreCase(uri.getScheme()) ? INSECURE : LINK;
+			out.append(Component.literal(address).withStyle(Style.EMPTY.withColor(shade).withUnderlined(true)
 				.withClickEvent(new ClickEvent.OpenUrl(uri))));
 			from = end;
 		}
