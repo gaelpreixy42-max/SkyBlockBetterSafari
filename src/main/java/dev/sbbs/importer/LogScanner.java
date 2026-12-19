@@ -72,6 +72,7 @@ public final class LogScanner {
 
 		for (Path file : files) {
 			LocalDate date = dateOf(file);
+			LocalTime previous = null;
 			for (String rawLine : readLines(file)) {
 				if (player == null) {
 					Matcher user = SETTING_USER.matcher(rawLine);
@@ -81,7 +82,13 @@ public final class LogScanner {
 				Matcher chat = CHAT_LINE.matcher(rawLine);
 				if (!chat.matches()) continue;
 
-				long timestamp = toMillis(date, chat.group(1), chat.group(2), chat.group(3));
+				LocalTime time = LocalTime.of(Integer.parseInt(chat.group(1)),
+					Integer.parseInt(chat.group(2)), Integer.parseInt(chat.group(3)));
+				// A log only carries the time of day, so a clock that goes backwards inside one
+				// file means midnight went by: the lines after it belong to the next day.
+				if (previous != null && time.isBefore(previous)) date = date.plusDays(1);
+				previous = time;
+				long timestamp = LocalDateTime.of(date, time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
 
 				// A multi-line message is logged with a literal "\n"; split it so the
 				// "<player> entered Critter Safari!" inside a banner is still seen.
@@ -148,8 +155,4 @@ public final class LogScanner {
 		return "%s-%s-%s-%04d".formatted(parts[0], parts[1], parts[2], Integer.parseInt(parts[3]));
 	}
 
-	private static long toMillis(LocalDate date, String h, String m, String s) {
-		LocalTime time = LocalTime.of(Integer.parseInt(h), Integer.parseInt(m), Integer.parseInt(s));
-		return LocalDateTime.of(date, time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-	}
 }

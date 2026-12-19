@@ -12,6 +12,8 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -25,7 +27,9 @@ import java.util.List;
  *
  * <p>The file is a plain list of {@link RunRecord}, so it can be read, edited or thrown
  * away by hand. An unreadable file costs the history, not the session — it is replaced
- * on the next save rather than being allowed to take the mod down with it.
+ * kept aside under another name rather than being allowed to take the mod down with it,
+ * and a save is written whole to a temporary file and swapped in, so a crash half way
+ * through cannot leave a broken history behind.
  */
 public final class RunHistory {
 
@@ -62,9 +66,15 @@ public final class RunHistory {
 				}.getType());
 			if (loaded != null) runs.addAll(loaded);
 		} catch (IOException | RuntimeException unreadable) {
-			// Left in place rather than deleted: the next save overwrites it, and if
-			// something else is wrong the file is still there to look at.
+			// Moved aside rather than left for the next save to overwrite: whatever is
+			// wrong with it, it is still there to look at, or to repair by hand.
 			runs.clear();
+			try {
+				Files.move(path, path.resolveSibling(path.getFileName() + ".unreadable-" + System.currentTimeMillis()),
+					StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException | RuntimeException cannotMove) {
+				// Then it stays where it is, and the next save replaces it.
+			}
 		}
 	}
 
@@ -239,8 +249,14 @@ public final class RunHistory {
 		if (file == null) return;
 		try {
 			Files.createDirectories(file.getParent());
-			try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+			Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+			try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
 				GSON.toJson(runs, writer);
+			}
+			try {
+				Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException notAtomic) {
+				Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
 			}
 		} catch (IOException | RuntimeException failed) {
 			// Losing the history is not worth interrupting a run over.

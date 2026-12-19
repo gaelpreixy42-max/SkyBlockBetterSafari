@@ -92,12 +92,16 @@ public final class ChatParser {
 		}
 
 		if (line.startsWith("LOOT SHARE!")) {
-			Critter critter = Critters.findIn(line);
-			if (critter == null) return null;
 			Matcher catcher = LOOT_SHARE_CATCHER.matcher(line);
 			if (!catcher.find()) return null;
+			// The partymate's name is theirs to choose, so it is taken out before the line is
+			// read: Foxtrot42 catching a Macaw is a Macaw, and a name holding SPARKLING or
+			// "2x" says nothing about the catch.
+			String said = line.substring(0, catcher.start(1)) + " " + line.substring(catcher.end(1));
+			Critter critter = Critters.findIn(said);
+			if (critter == null) return null;
 			return new CritterEvent(CritterEvent.Type.SHARED_CATCH, critter, catcher.group(1),
-				shardAmount(line), line.contains("SPARKLING"));
+				shardAmount(said), said.contains("SPARKLING"));
 		}
 
 		Matcher attempt = ATTEMPT.matcher(line);
