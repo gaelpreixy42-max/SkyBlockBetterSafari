@@ -10,6 +10,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -53,6 +54,11 @@ final class ChatScreen extends Screen {
 
 	private final Screen parent;
 	private final List<Spot> spots = new ArrayList<>();
+	/** Where each row of text was drawn this frame, to tell what a click landed on. */
+	private record Row(int x, int y, int w, FormattedCharSequence text) {
+	}
+
+	private final List<Row> rows = new ArrayList<>();
 	/** How tall each line is when wrapped to the current width; the text itself never changes. */
 	private final IdentityHashMap<ChatClient.Line, Integer> heights = new IdentityHashMap<>();
 	private int heightsFor;
@@ -103,6 +109,7 @@ final class ChatScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		spots.clear();
+		rows.clear();
 		Theme theme = Theme.current();
 		Draw.round(g, left - 1, top - 1, panelWidth + 2, panelHeight + 2, 5, PANEL_EDGE);
 		Draw.round(g, left, top, panelWidth, panelHeight, 4, PANEL);
@@ -165,13 +172,15 @@ final class ChatScreen extends Screen {
 		// The owner's pinned line stays above the scrolling part, whatever is said below it.
 		String pinned = ChatClient.pinned();
 		if (!pinned.isEmpty()) {
-			List<FormattedCharSequence> rows = font.split(
-				Component.literal("§6§lPINNED §r§f" + pinned), areaWidth - 8);
-			int shown = Math.min(rows.size(), 3);
+			List<FormattedCharSequence> wrapped = font.split(
+				Component.literal("PINNED ").withStyle(Style.EMPTY.withColor(0xFFAA00).withBold(true))
+					.append(ChatLinks.linkify(pinned, WHITE)), areaWidth - 8);
+			int shown = Math.min(wrapped.size(), 3);
 			int boxHeight = shown * LINE + 6;
 			Draw.round(g, areaLeft - 2, areaTop, areaWidth + 6, boxHeight, 3, 0xFF3A2A12);
 			for (int row = 0; row < shown; row++) {
-				g.text(font, rows.get(row), areaLeft + 2, areaTop + 3 + row * LINE, 0xFFFFFFFF);
+				g.text(font, wrapped.get(row), areaLeft + 2, areaTop + 3 + row * LINE, 0xFFFFFFFF);
+				rows.add(new Row(areaLeft + 2, areaTop + 3 + row * LINE, font.width(wrapped.get(row)), wrapped.get(row)));
 			}
 			areaTop += boxHeight + 3;
 		}
@@ -203,6 +212,10 @@ final class ChatScreen extends Screen {
 			List<FormattedCharSequence> parts = font.split(component(line), areaWidth);
 			for (int row = 0; row < parts.size(); row++) {
 				g.text(font, parts.get(row), areaLeft, y + row * LINE + 1, 0xFFFFFFFF);
+				// Only what is actually on show: the rest is cut off by the scissor.
+				if (y + row * LINE >= areaTop && y + row * LINE + LINE <= areaBottom + 2) {
+					rows.add(new Row(areaLeft, y + row * LINE + 1, font.width(parts.get(row)), parts.get(row)));
+				}
 			}
 		}
 		g.disableScissor();
@@ -237,7 +250,7 @@ final class ChatScreen extends Screen {
 					out.append(part(line.name(), tagColour(line.tag())));
 				}
 				out.append(part(":", DARK_GREY));
-				out.append(part(" " + line.text(), WHITE));
+				out.append(ChatLinks.linkify(" " + line.text(), WHITE));
 				yield out;
 			}
 		};
@@ -307,7 +320,34 @@ final class ChatScreen extends Screen {
 				return true;
 			}
 		}
+		if (event.button() == 0) {
+			Style style = styleAt(event.x(), event.y());
+			if (style != null && style.getClickEvent() instanceof ClickEvent.OpenUrl link) {
+				ChatLinks.open(this, link.uri());
+				return true;
+			}
+		}
 		return super.mouseClicked(event, doubled);
+	}
+
+	/** The style of the character under the mouse, or {@code null} when it is on no text. */
+	private Style styleAt(double mouseX, double mouseY) {
+		for (Row row : rows) {
+			if (mouseY < row.y() || mouseY >= row.y() + LINE || mouseX < row.x() || mouseX >= row.x() + row.w()) continue;
+			double[] at = {row.x()};
+			Style[] found = {null};
+			row.text().accept((index, style, codepoint) -> {
+				double next = at[0] + font.width(FormattedCharSequence.codepoint(codepoint, style));
+				if (mouseX < next) {
+					found[0] = style;
+					return false;
+				}
+				at[0] = next;
+				return true;
+			});
+			return found[0];
+		}
+		return null;
 	}
 
 	@Override
