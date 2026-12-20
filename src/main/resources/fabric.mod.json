@@ -11,6 +11,7 @@
 	"environment": "client",
 	"mixins": ["sbbs.mixins.json"],
 	"entrypoints": {
+		"preLaunch": ["dev.sbbs.update.PreLaunchUpdate"],
 		"client": ["dev.sbbs.SBBS"],
 		"modmenu": ["dev.sbbs.client.ModMenuIntegration"]
 	},

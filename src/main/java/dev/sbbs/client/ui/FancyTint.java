@@ -26,14 +26,14 @@ final class FancyTint {
 	}
 
 	/** The picture for this colour: the game's own while the accent is the default one. */
-	static Identifier picture(Identifier stock, Identifier stockFrosted, boolean light, int accent, boolean frost) {
+	static Identifier picture(Identifier stock, Identifier stockFrosted, boolean light, int accent, boolean frost, boolean skyblock) {
 		if (accent == 0) return frost ? stockFrosted : stock;
-		long key = (light ? 1L << 32 : 0) | (accent & 0xFFFFFFL);
+		long key = (light ? 1L << 32 : 0) | (skyblock ? 1L << 33 : 0) | (accent & 0xFFFFFFL);
 		if (key != made) {
 			made = key;
 			release();
-			NativeImage sharp = make(stock, light, accent);
-			NativeImage frosted = make(stockFrosted, light, accent);
+			NativeImage sharp = make(stock, light, accent, skyblock);
+			NativeImage frosted = make(stockFrosted, light, accent, skyblock);
 			if (sharp != null) Textures.register(SHARP, sharp, true);
 			if (frosted != null) Textures.register(FROSTED, frosted, true);
 			hasSharp = sharp != null;
@@ -50,15 +50,15 @@ final class FancyTint {
 		hasFrosted = false;
 	}
 
-	private static NativeImage make(Identifier stock, boolean light, int accent) {
+	private static NativeImage make(Identifier stock, boolean light, int accent, boolean skyblock) {
 		var resource = Minecraft.getInstance().getResourceManager().getResource(stock).orElse(null);
 		if (resource == null) return null;
 		try (InputStream in = resource.open()) {
 			NativeImage image = NativeImage.read(in);
 			float[] target = java.awt.Color.RGBtoHSB(accent >> 16 & 255, accent >> 8 & 255, accent & 255, null);
 			// The hue and the saturation the pictures have, which is what the accent replaces.
-			float ownHue = light ? 43 / 360f : 205 / 360f;
-			float ownSaturation = light ? 0.75f : 0.8f;
+			float ownHue = skyblock ? (light ? 355 / 360f : 349 / 360f) : light ? 43 / 360f : 205 / 360f;
+			float ownSaturation = skyblock ? (light ? 0.55f : 0.9f) : light ? 0.75f : 0.8f;
 			float shift = target[0] - ownHue;
 			float scale = Math.min(1.4f, target[1] / ownSaturation);
 			float[] hsb = new float[3];

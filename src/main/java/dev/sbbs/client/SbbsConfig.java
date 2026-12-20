@@ -805,6 +805,17 @@ public class SbbsConfig extends Config {
 		@ConfigEditorBoolean
 		@Expose
 		public boolean showMounds = false;
+
+		@ConfigOption(
+			name = "Update on launch",
+			desc = "When the game starts, look on GitHub for a newer release of this mod and install it.\n" +
+				"§7Only the mod's own releases are asked for, over HTTPS, and nothing about you is\n" +
+				"§7sent. The jar must match the release's size and checksum and name itself as this\n" +
+				"§7mod before it replaces the old one. The game then closes once; start it again.\n" +
+				"§7Read when the game starts, so a change here applies from the next launch.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean autoUpdate = true;
 	}
 
 	public static class AlertConfig {
@@ -1171,6 +1182,10 @@ public class SbbsConfig extends Config {
 		/** The accent of the fancy look as 0xFFRRGGBB, or 0 for the one that goes with the picture. */
 		@Expose
 		public int fancyAccent = 0;
+
+		/** The wallpaper of the fancy look: 0 is the stock one, 1 the red-and-black SkyBlock picture. */
+		@Expose
+		public int fancyWallpaper = 0;
 
 		@ConfigOption(name = "Light or dark", desc = "For the redrawn menus, the storage view and the item list. Automatic is light or dark like your resource pack's chest screen.")
 		@ConfigEditorDropdown(values = {"Automatic", "Dark", "Light"})

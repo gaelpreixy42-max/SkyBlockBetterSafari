@@ -1,0 +1,320 @@
+package dev.sbbs.update;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
+import javax.swing.SwingConstants;
+import javax.swing.border.EmptyBorder;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.GraphicsEnvironment;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.Reader;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+/**
+ * Before the game and the rest of the mod load, asks GitHub whether a newer release exists and,
+ * if so, installs it in place of this jar.
+ *
+ * <p>Only the mod's own repository is asked, over HTTPS, and nothing about the player is sent. The
+ * jar that is downloaded must have the exact name the release should have for this game version,
+ * the size and (when GitHub states one) the SHA-256 that the release lists, and must declare itself
+ * as this mod at the announced version. Nothing is replaced unless all of that holds; any failure
+ * leaves the game starting as usual. Turn it off with "Update on launch" in the Advanced settings.
+ *
+ * <p>A running jar cannot be deleted on Windows, so the swap is done by a small process that waits
+ * for the game to close. The game closes once the new jar is ready; starting it again runs it.
+ */
+public final class PreLaunchUpdate implements PreLaunchEntrypoint {
+
+	private static final String MOD_ID = "sbbs";
+	private static final String REPOSITORY = "gaelpreixy42-max/SkyBlockBetterSafari";
+	private static final long MAX_BYTES = 40L << 20;
+	private static final Pattern VERSION = Pattern.compile("\\d+(\\.\\d+){0,3}");
+
+	@Override
+	public void onPreLaunch() {
+		try {
+			run();
+		} catch (Throwable failed) {
+			// Never worth stopping the game for.
+			System.err.println("[sbbs] update check skipped: " + failed);
+		}
+	}
+
+	private static void run() throws Exception {
+		FabricLoader loader = FabricLoader.getInstance();
+		if (loader.isDevelopmentEnvironment() || loader.getEnvironmentType() != EnvType.CLIENT) return;
+		var container = loader.getModContainer(MOD_ID).orElse(null);
+		if (container == null || !enabled(loader.getConfigDir().resolve("sbbs.json"))) return;
+
+		var origin = container.getOrigin().getPaths();
+		if (origin.size() != 1) return;
+		Path current = origin.get(0).toAbsolutePath().normalize();
+		if (!Files.isRegularFile(current) || !current.getFileName().toString().endsWith(".jar")) return;
+
+		String installed = container.getMetadata().getVersion().getFriendlyString();
+		int plus = installed.indexOf('+');
+		if (plus < 0) return;
+		String suffix = installed.substring(plus);
+		String installedNumber = installed.substring(0, plus);
+		if (!VERSION.matcher(installedNumber).matches()) return;
+
+		Path gameDir = loader.getGameDir();
+		Path stateFile = gameDir.resolve("sbbs-update.txt");
+
+		HttpClient http = HttpClient.newBuilder()
+			.connectTimeout(Duration.ofSeconds(5))
+			.followRedirects(HttpClient.Redirect.NORMAL)
+			.build();
+		JsonObject release = JsonParser.parseString(get(http,
+			"https://api.github.com/repos/" + REPOSITORY + "/releases/latest")).getAsJsonObject();
+		String tag = release.get("tag_name").getAsString();
+		String number = tag.startsWith("v") ? tag.substring(1) : tag;
+		if (!VERSION.matcher(number).matches() || compare(number, installedNumber) <= 0) {
+			Files.deleteIfExists(stateFile);
+			return;
+		}
+
+		String wanted = "sbbs-" + number + suffix + ".jar";
+		JsonObject asset = null;
+		JsonArray assets = release.getAsJsonArray("assets");
+		for (JsonElement element : assets) {
+			JsonObject candidate = element.getAsJsonObject();
+			if (wanted.equals(candidate.get("name").getAsString())) asset = candidate;
+		}
+		if (asset == null) return;
+		URI url = URI.create(asset.get("browser_download_url").getAsString());
+		if (!"https".equals(url.getScheme()) || !"github.com".equals(url.getHost())
+			|| !url.getPath().startsWith("/" + REPOSITORY + "/releases/download/")) return;
+		long size = asset.get("size").getAsLong();
+		if (size <= 0 || size > MAX_BYTES) return;
+		String digest = asset.has("digest") && !asset.get("digest").isJsonNull() ? asset.get("digest").getAsString() : "";
+
+		// Two tries at one version, then it is left to the chat notice: a swap that keeps failing
+		// must not close the game at every launch.
+		String attempt = number + suffix;
+		int tries = 0;
+		if (Files.isRegularFile(stateFile)) {
+			String[] saved = Files.readString(stateFile).trim().split(" ");
+			if (saved.length == 2 && saved[0].equals(attempt)) tries = Integer.parseInt(saved[1]);
+		}
+		if (tries >= 2) return;
+		Files.writeString(stateFile, attempt + " " + (tries + 1));
+
+		Path staging = gameDir.resolve("sbbs-update");
+		Files.createDirectories(staging);
+		Path part = staging.resolve(wanted + ".part");
+		Path ready = staging.resolve(wanted);
+		Window window = Window.open("SBBS " + number + " is available");
+		try {
+			window.status("Downloading SBBS " + number + "...", 0);
+			download(http, url, part, size, window);
+			window.status("Checking the download...", -1);
+			verify(part, size, digest, number + suffix);
+			Files.move(part, ready, StandardCopyOption.REPLACE_EXISTING);
+			Path destination = current.resolveSibling(wanted);
+			install(current, ready, destination);
+			Files.deleteIfExists(stateFile);
+			window.status("SBBS " + number + " is ready. The game closes now: start it again.", 100);
+			Thread.sleep(3500);
+		} catch (Throwable failed) {
+			Files.deleteIfExists(part);
+			window.close();
+			throw failed;
+		}
+		window.close();
+		Runtime.getRuntime().halt(0);
+	}
+
+	/** Puts the new jar where the old one is, now if the system allows it, else when the game has closed. */
+	private static void install(Path old, Path ready, Path destination) throws IOException {
+		boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+		if (!windows) {
+			Files.delete(old);
+			Files.move(ready, destination, StandardCopyOption.REPLACE_EXISTING);
+			return;
+		}
+		String script = "$p=" + ProcessHandle.current().pid() + ";"
+			+ "try{Wait-Process -Id $p -Timeout 300 -ErrorAction Stop}catch{};"
+			+ "$gone=$false;for($i=0;$i -lt 40;$i++){try{Remove-Item -LiteralPath " + quote(old) + " -Force -ErrorAction Stop;$gone=$true;break}catch{Start-Sleep 1}};"
+			+ "if($gone){Move-Item -LiteralPath " + quote(ready) + " -Destination " + quote(destination) + " -Force}";
+		String encoded = Base64.getEncoder().encodeToString(script.getBytes(java.nio.charset.StandardCharsets.UTF_16LE));
+		new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+			"-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded)
+			.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+	}
+
+	private static String quote(Path path) {
+		return "'" + path.toString().replace("'", "''") + "'";
+	}
+
+	private static boolean enabled(Path config) {
+		try {
+			if (!Files.isRegularFile(config)) return true;
+			try (Reader in = Files.newBufferedReader(config, StandardCharsets.UTF_8)) {
+				JsonObject root = JsonParser.parseReader(in).getAsJsonObject();
+				JsonObject advanced = root.has("advanced") ? root.getAsJsonObject("advanced") : null;
+				return advanced == null || !advanced.has("autoUpdate") || advanced.get("autoUpdate").getAsBoolean();
+			}
+		} catch (Exception unreadable) {
+			return true;
+		}
+	}
+
+	private static String get(HttpClient http, String address) throws IOException, InterruptedException {
+		HttpRequest request = HttpRequest.newBuilder(URI.create(address))
+			.timeout(Duration.ofSeconds(8))
+			.header("User-Agent", MOD_ID)
+			.header("Accept", "application/vnd.github+json")
+			.GET().build();
+		HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+		if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode());
+		return response.body();
+	}
+
+	private static void download(HttpClient http, URI url, Path target, long size, Window window)
+		throws IOException, InterruptedException {
+		HttpRequest request = HttpRequest.newBuilder(url)
+			.timeout(Duration.ofSeconds(60))
+			.header("User-Agent", MOD_ID)
+			.GET().build();
+		HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+		if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode());
+		long total = 0;
+		byte[] buffer = new byte[16384];
+		try (InputStream in = response.body(); var out = Files.newOutputStream(target)) {
+			int read;
+			while ((read = in.read(buffer)) > 0) {
+				total += read;
+				if (total > size) throw new IOException("larger than announced");
+				out.write(buffer, 0, read);
+				window.status(null, (int) (total * 100 / size));
+			}
+		}
+		if (total != size) throw new IOException("incomplete download");
+	}
+
+	private static void verify(Path jar, long size, String digest, String version) throws Exception {
+		if (Files.size(jar) != size) throw new IOException("wrong size");
+		if (digest.startsWith("sha256:")) {
+			MessageDigest sha = MessageDigest.getInstance("SHA-256");
+			try (InputStream in = Files.newInputStream(jar)) {
+				byte[] buffer = new byte[16384];
+				int read;
+				while ((read = in.read(buffer)) > 0) sha.update(buffer, 0, read);
+			}
+			if (!HexFormat.of().formatHex(sha.digest()).equalsIgnoreCase(digest.substring(7))) {
+				throw new IOException("checksum differs");
+			}
+		}
+		try (ZipFile zip = new ZipFile(jar.toFile())) {
+			ZipEntry entry = zip.getEntry("fabric.mod.json");
+			if (entry == null) throw new IOException("not a mod");
+			try (Reader in = new java.io.InputStreamReader(zip.getInputStream(entry), StandardCharsets.UTF_8)) {
+				JsonObject meta = JsonParser.parseReader(in).getAsJsonObject();
+				if (!MOD_ID.equals(meta.get("id").getAsString()) || !version.equals(meta.get("version").getAsString())) {
+					throw new IOException("not the announced version");
+				}
+			}
+		}
+	}
+
+	/** Positive when {@code a} is the newer of two dotted numbers. */
+	static int compare(String a, String b) {
+		String[] left = a.split("\\.");
+		String[] right = b.split("\\.");
+		for (int i = 0; i < Math.max(left.length, right.length); i++) {
+			int x = i < left.length ? Integer.parseInt(left[i]) : 0;
+			int y = i < right.length ? Integer.parseInt(right[i]) : 0;
+			if (x != y) return Integer.compare(x, y);
+		}
+		return 0;
+	}
+
+	/** A small window with a message and a bar, shown only while something is being installed. */
+	private static final class Window {
+		private JFrame frame;
+		private JLabel label;
+		private JProgressBar bar;
+
+		static Window open(String title) {
+			Window window = new Window();
+			boolean mac = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
+			if (GraphicsEnvironment.isHeadless() || mac) return window;
+			try {
+				javax.swing.SwingUtilities.invokeAndWait(() -> {
+					JFrame f = new JFrame(title);
+					f.setUndecorated(true);
+					JPanel panel = new JPanel(new BorderLayout(0, 10));
+					panel.setBackground(new Color(0x14, 0x06, 0x0A));
+					panel.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+						javax.swing.BorderFactory.createLineBorder(new Color(0xFF, 0x4D, 0x5E), 2),
+						new EmptyBorder(16, 20, 16, 20)));
+					JLabel heading = new JLabel("SkyBlock Better Stats", SwingConstants.CENTER);
+					heading.setForeground(new Color(0xFF, 0x4D, 0x5E));
+					heading.setFont(heading.getFont().deriveFont(Font.BOLD, 15f));
+					window.label = new JLabel(" ", SwingConstants.CENTER);
+					window.label.setForeground(Color.WHITE);
+					window.bar = new JProgressBar(0, 100);
+					window.bar.setForeground(new Color(0xFF, 0x4D, 0x5E));
+					window.bar.setBackground(new Color(0x2A, 0x10, 0x16));
+					window.bar.setBorderPainted(false);
+					panel.add(heading, BorderLayout.NORTH);
+					panel.add(window.label, BorderLayout.CENTER);
+					panel.add(window.bar, BorderLayout.SOUTH);
+					f.setContentPane(panel);
+					f.setSize(420, 120);
+					f.setLocationRelativeTo(null);
+					f.setAlwaysOnTop(true);
+					f.setVisible(true);
+					window.frame = f;
+				});
+			} catch (Throwable noWindow) {
+				window.frame = null;
+			}
+			return window;
+		}
+
+		/** A negative percentage means "no figure yet"; a null text keeps the one shown. */
+		void status(String text, int percent) {
+			if (frame == null) return;
+			javax.swing.SwingUtilities.invokeLater(() -> {
+				if (text != null) label.setText(text);
+				bar.setIndeterminate(percent < 0);
+				if (percent >= 0) bar.setValue(percent);
+			});
+		}
+
+		void close() {
+			if (frame == null) return;
+			javax.swing.SwingUtilities.invokeLater(() -> frame.dispose());
+		}
+	}
+}

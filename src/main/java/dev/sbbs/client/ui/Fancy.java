@@ -31,6 +31,10 @@ public final class Fancy {
 	private static final Identifier LIGHT_BLUR = texture("light_blur");
 	private static final Identifier DARK = texture("dark");
 	private static final Identifier DARK_BLUR = texture("dark_blur");
+	private static final Identifier SKY = texture("skyblock");
+	private static final Identifier SKY_BLUR = texture("skyblock_blur");
+	private static final Identifier SKY_LIGHT = texture("skyblock_light");
+	private static final Identifier SKY_LIGHT_BLUR = texture("skyblock_light_blur");
 	private static final Identifier EDGE = Identifier.fromNamespaceAndPath("sbbs", "textures/gui/menu/panel_edge.png");
 	private static final Identifier SHADOW = Identifier.fromNamespaceAndPath("sbbs", "textures/gui/menu/shadow.png");
 
@@ -64,6 +68,11 @@ public final class Fancy {
 		return stored == 0 ? DEFAULT_ACCENT : stored;
 	}
 
+	/** Whether the red-and-black SkyBlock wallpaper is the one in use. */
+	public static boolean skyblock() {
+		return ConfigManager.get().menus.fancyWallpaper == 1;
+	}
+
 	/** The accent as it is drawn on a panel, chosen or not. */
 	public static int base() {
 		int chosen = chosen();
@@ -94,7 +103,10 @@ public final class Fancy {
 	}
 
 	private static Identifier picture(boolean light, boolean frost) {
-		return FancyTint.picture(light ? LIGHT : DARK, light ? LIGHT_BLUR : DARK_BLUR, light, chosen(), frost);
+		if (skyblock()) {
+			return FancyTint.picture(light ? SKY_LIGHT : SKY, light ? SKY_LIGHT_BLUR : SKY_BLUR, light, chosen(), frost, true);
+		}
+		return FancyTint.picture(light ? LIGHT : DARK, light ? LIGHT_BLUR : DARK_BLUR, light, chosen(), frost, false);
 	}
 
 	/** A button or a box, in the fancy look or not. */

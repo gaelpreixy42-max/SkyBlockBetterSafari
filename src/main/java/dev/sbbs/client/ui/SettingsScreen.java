@@ -509,7 +509,7 @@ public final class SettingsScreen extends Screen {
 	private void picker(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		Theme theme = Theme.current();
 		int w = 160;
-		int h = 94;
+		int h = 122;
 		int x = left + (panelWidth - w) / 2;
 		int y = top + (panelHeight - h) / 2;
 		// A click anywhere else closes it; what is added after this one is in front of it.
@@ -548,14 +548,26 @@ public final class SettingsScreen extends Screen {
 		hits.add(new Hit(barX, y + 54, barW, 13, mx -> setAccent(hsb[0],
 			0.15f + 0.85f * (float) Math.clamp((mx - barX) / (double) barW, 0, 1)), true));
 
-		boolean overDefault = mouseX >= x + 10 && mouseX < x + 70 && mouseY >= y + 72 && mouseY < y + 87;
-		Draw.round(g, x + 10, y + 72, 60, 15, 7, overDefault ? theme.accent2() : Draw.alpha(theme.surface(), 0.9f));
-		g.centeredText(font, Component.literal("Default"), x + 40, y + 76, overDefault ? 0xFF101018 : theme.text());
-		hits.add(new Hit(x + 10, y + 72, 60, 15, mx -> ConfigManager.get().menus.fancyAccent = 0, false));
-		boolean overDone = mouseX >= x + w - 70 && mouseX < x + w - 10 && mouseY >= y + 72 && mouseY < y + 87;
-		Draw.round(g, x + w - 70, y + 72, 60, 15, 7, overDone ? theme.accent2() : theme.accent());
-		g.centeredText(font, Component.literal("Done"), x + w - 40, y + 76, 0xFF101018);
-		hits.add(new Hit(x + w - 70, y + 72, 60, 15, mx -> {
+		g.text(font, Component.literal("Wallpaper"), x + 10, y + 71, theme.text());
+		for (int i = 0; i < 2; i++) {
+			int bx = x + 10 + i * 72;
+			int choice = i;
+			boolean picked = ConfigManager.get().menus.fancyWallpaper == choice;
+			boolean over = mouseX >= bx && mouseX < bx + 68 && mouseY >= y + 80 && mouseY < y + 95;
+			Draw.round(g, bx, y + 80, 68, 15, 7, picked ? theme.accent() : over ? theme.accent2() : Draw.alpha(theme.surface(), 0.9f));
+			g.centeredText(font, Component.literal(i == 0 ? "Default" : "SkyBlock"), bx + 34, y + 84,
+				picked || over ? 0xFF101018 : theme.text());
+			hits.add(new Hit(bx, y + 80, 68, 15, mx -> ConfigManager.get().menus.fancyWallpaper = choice, false));
+		}
+
+		boolean overDefault = mouseX >= x + 10 && mouseX < x + 70 && mouseY >= y + 94 && mouseY < y + 109;
+		Draw.round(g, x + 10, y + 94, 60, 15, 7, overDefault ? theme.accent2() : Draw.alpha(theme.surface(), 0.9f));
+		g.centeredText(font, Component.literal("Reset colour"), x + 40, y + 98, overDefault ? 0xFF101018 : theme.text());
+		hits.add(new Hit(x + 10, y + 94, 60, 15, mx -> ConfigManager.get().menus.fancyAccent = 0, false));
+		boolean overDone = mouseX >= x + w - 70 && mouseX < x + w - 10 && mouseY >= y + 94 && mouseY < y + 109;
+		Draw.round(g, x + w - 70, y + 94, 60, 15, 7, overDone ? theme.accent2() : theme.accent());
+		g.centeredText(font, Component.literal("Done"), x + w - 40, y + 98, 0xFF101018);
+		hits.add(new Hit(x + w - 70, y + 94, 60, 15, mx -> {
 			picking = false;
 			ConfigManager.save();
 		}, false));
