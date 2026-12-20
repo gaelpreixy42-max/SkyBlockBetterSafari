@@ -1029,6 +1029,11 @@ public class SbbsConfig extends Config {
 		@Expose
 		public boolean auctionTable = true;
 
+		@ConfigOption(name = "Dungeon chest table", desc = "Beside a Dungeons reward chest: what each item is worth, what it all adds up to, what opening costs, and so what you win or lose.\n§7Prices come from the Bazaar and from lowest buy-it-now offers; only item ids are asked for.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean chestTable = true;
+
 		@ConfigOption(name = "Open arrow", desc = "Pointing at the arrow on the right edge opens the list. Clicking it closes the list.")
 		@ConfigEditorBoolean
 		@Expose

@@ -26,6 +26,7 @@ public class ScreenMixin {
 		if (!((Object) this instanceof AbstractContainerScreen<?> screen)) return;
 		if (screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen chest) {
 			dev.sbbs.client.items.AuctionPanel.over(chest, g);
+			dev.sbbs.client.items.DungeonChestPanel.over(chest, g);
 		}
 		StorageView.over(screen, g, mouseX, mouseY, delta);
 		EnchantView.over(screen, g, mouseX, mouseY, delta);
