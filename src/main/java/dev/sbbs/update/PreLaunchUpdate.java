@@ -61,33 +61,93 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 	private static final long MAX_BYTES = 40L << 20;
 	private static final Pattern VERSION = Pattern.compile("\\d+(\\.\\d+){0,3}");
 
+	/** Where each launch's check says what it did; the game's own log is not open yet at this point. */
+	private static Path logFile;
+
 	@Override
 	public void onPreLaunch() {
+		try {
+			logFile = FabricLoader.getInstance().getGameDir().resolve("sbbs-update.log");
+			// Each launch starts a fresh page and keeps the one before as .old, so the file never grows.
+			if (Files.isRegularFile(logFile)) {
+				Files.move(logFile, logFile.resolveSibling("sbbs-update.log.old"), StandardCopyOption.REPLACE_EXISTING);
+			}
+			Files.writeString(logFile, "");
+		} catch (Throwable noLog) {
+			logFile = null;
+		}
 		try {
 			run();
 		} catch (Throwable failed) {
 			// Never worth stopping the game for.
+			note("stopped by an error: " + failed);
+			java.io.StringWriter trace = new java.io.StringWriter();
+			failed.printStackTrace(new java.io.PrintWriter(trace));
+			note(trace.toString().strip());
 			System.err.println("[sbbs] update check skipped: " + failed);
 		}
 	}
 
+	/** One line in sbbs-update.log. Never anything about the player, and never the launch arguments. */
+	private static void note(String line) {
+		Path file = logFile;
+		if (file == null) return;
+		try {
+			Files.writeString(file, java.time.LocalTime.now().withNano(0) + " " + line + "\n",
+				StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		} catch (IOException unwritable) {
+			// A log that cannot be written is not worth a failure.
+		}
+	}
+
+	/** Says why nothing is done and leaves. */
+	private static void stop(String reason) {
+		note("nothing to do: " + reason);
+	}
+
 	private static void run() throws Exception {
 		FabricLoader loader = FabricLoader.getInstance();
-		if (loader.isDevelopmentEnvironment() || loader.getEnvironmentType() != EnvType.CLIENT) return;
+		note("update check started (java " + System.getProperty("java.version") + ", "
+			+ System.getProperty("os.name") + ")");
+		if (loader.isDevelopmentEnvironment() || loader.getEnvironmentType() != EnvType.CLIENT) {
+			stop("development environment or not a client");
+			return;
+		}
 		var container = loader.getModContainer(MOD_ID).orElse(null);
-		if (container == null || !enabled(loader.getConfigDir().resolve("sbbs.json"))) return;
+		if (container == null) {
+			stop("the mod's own container was not found");
+			return;
+		}
+		if (!enabled(loader.getConfigDir().resolve("sbbs.json"))) {
+			stop("\"Update on launch\" is off in the options");
+			return;
+		}
 
 		var origin = container.getOrigin().getPaths();
-		if (origin.size() != 1) return;
+		if (origin.size() != 1) {
+			stop("the mod is loaded from " + origin.size() + " places, not one jar");
+			return;
+		}
 		Path current = origin.get(0).toAbsolutePath().normalize();
-		if (!Files.isRegularFile(current) || !current.getFileName().toString().endsWith(".jar")) return;
+		note("loaded from " + current);
+		if (!Files.isRegularFile(current) || !current.getFileName().toString().endsWith(".jar")) {
+			stop("that is not a jar file");
+			return;
+		}
 
 		String installed = container.getMetadata().getVersion().getFriendlyString();
 		int plus = installed.indexOf('+');
-		if (plus < 0) return;
+		if (plus < 0) {
+			stop("the version " + installed + " has no game version after a +");
+			return;
+		}
 		String suffix = installed.substring(plus);
 		String installedNumber = installed.substring(0, plus);
-		if (!VERSION.matcher(installedNumber).matches()) return;
+		if (!VERSION.matcher(installedNumber).matches()) {
+			stop("the version " + installedNumber + " is not a plain number");
+			return;
+		}
+		note("installed version " + installed);
 
 		Path gameDir = loader.getGameDir();
 		Path stateFile = gameDir.resolve("sbbs-update.txt");
@@ -96,12 +156,15 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 			.connectTimeout(Duration.ofSeconds(5))
 			.followRedirects(HttpClient.Redirect.NORMAL)
 			.build();
+		note("asking GitHub for the latest release");
 		JsonObject release = JsonParser.parseString(get(http,
 			"https://api.github.com/repos/" + REPOSITORY + "/releases/latest")).getAsJsonObject();
 		String tag = release.get("tag_name").getAsString();
 		String number = tag.startsWith("v") ? tag.substring(1) : tag;
+		note("latest release is " + tag);
 		if (!VERSION.matcher(number).matches() || compare(number, installedNumber) <= 0) {
 			Files.deleteIfExists(stateFile);
+			stop("this version is already the newest");
 			return;
 		}
 
@@ -112,12 +175,21 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 			JsonObject candidate = element.getAsJsonObject();
 			if (wanted.equals(candidate.get("name").getAsString())) asset = candidate;
 		}
-		if (asset == null) return;
+		if (asset == null) {
+			stop("the release has no file named " + wanted);
+			return;
+		}
 		URI url = URI.create(asset.get("browser_download_url").getAsString());
 		if (!"https".equals(url.getScheme()) || !"github.com".equals(url.getHost())
-			|| !url.getPath().startsWith("/" + REPOSITORY + "/releases/download/")) return;
+			|| !url.getPath().startsWith("/" + REPOSITORY + "/releases/download/")) {
+			stop("the file's address is not one of this project's releases: " + url);
+			return;
+		}
 		long size = asset.get("size").getAsLong();
-		if (size <= 0 || size > MAX_BYTES) return;
+		if (size <= 0 || size > MAX_BYTES) {
+			stop("the file's size is not acceptable: " + size);
+			return;
+		}
 		String digest = asset.has("digest") && !asset.get("digest").isJsonNull() ? asset.get("digest").getAsString() : "";
 
 		// Two tries at one version, then it is left to the chat notice: a swap that keeps failing
@@ -128,8 +200,12 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 			String[] saved = Files.readString(stateFile).trim().split(" ");
 			if (saved.length == 2 && saved[0].equals(attempt)) tries = Integer.parseInt(saved[1]);
 		}
-		if (tries >= 2) return;
+		if (tries >= 2) {
+			stop("two attempts at " + attempt + " have already failed");
+			return;
+		}
 		Files.writeString(stateFile, attempt + " " + (tries + 1));
+		note("downloading " + wanted + " (" + size + " bytes), attempt " + (tries + 1));
 
 		Path staging = gameDir.resolve("sbbs-update");
 		Files.createDirectories(staging);
@@ -141,10 +217,14 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 			download(http, url, part, size, window);
 			window.status("Checking the download...", -1);
 			verify(part, size, digest, number + suffix);
+			note("download checked");
 			Files.move(part, ready, StandardCopyOption.REPLACE_EXISTING);
 			Path destination = current.resolveSibling(wanted);
 			List<String> again = relaunchCommand(loader);
+			note(again == null ? "no command to restart the game was worked out"
+				: "the game will restart with " + (again.size() - 1) + " arguments");
 			install(current, ready, destination, again);
+			note("the new jar is waiting to replace the old one; the game closes now");
 			Files.deleteIfExists(stateFile);
 			window.status(again == null
 				? "SBBS " + number + " is ready. The game closes now: start it again."
