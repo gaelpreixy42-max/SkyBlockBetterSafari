@@ -439,7 +439,7 @@ public final class SettingsScreen extends Screen {
 
 		g.enableScissor(newsX + 4, viewTop, newsX + newsW - 4, viewBottom);
 		int y = viewTop + 2 - (int) newsScroll;
-		if (newsPage == 1) y = websitePage(g, theme, inner, innerWidth, y);
+		if (newsPage == 1) y = websitePage(g, theme, inner, innerWidth, y, viewTop, viewBottom, mouseX, mouseY);
 		else y = notes(g, theme, inner, innerWidth, y, viewTop, viewBottom, installed, mouseX, mouseY);
 		g.disableScissor();
 
@@ -549,7 +549,19 @@ public final class SettingsScreen extends Screen {
 		if (to > from) hits.add(new Hit(x, from, w, to - from, mx -> action.run(), false));
 	}
 
-	private int websitePage(GuiGraphicsExtractor g, Theme theme, int inner, int innerWidth, int y) {
+	private int websitePage(GuiGraphicsExtractor g, Theme theme, int inner, int innerWidth, int y, int viewTop,
+		int viewBottom, int mouseX, int mouseY) {
+		SitePage.onOpen(this::go);
+		SitePage.ensure();
+		if (!SitePage.failed()) {
+			return SitePage.draw(g, font, theme, inner, innerWidth, y, viewTop, viewBottom, mouseX, mouseY,
+				(hx, hy, hw, hh, action) -> addHit(hx, hy, hw, hh, viewTop, viewBottom, action));
+		}
+		return fallbackPage(g, theme, inner, innerWidth, y);
+	}
+
+	/** What the Website page shows when the site cannot be reached. */
+	private int fallbackPage(GuiGraphicsExtractor g, Theme theme, int inner, int innerWidth, int y) {
 		g.text(font, Component.literal("§lSkyBlock Better Stats"), inner, y, theme.accent());
 		y += 13;
 		for (var part : font.split(Component.literal("An item list with recipes, redrawn menus you can rearrange, "
@@ -930,6 +942,7 @@ public final class SettingsScreen extends Screen {
 	/** Also runs when another screen replaces this one, such as the HUD editor. */
 	@Override
 	public void removed() {
+		SitePage.release();
 		ConfigManager.save();
 		super.removed();
 	}
