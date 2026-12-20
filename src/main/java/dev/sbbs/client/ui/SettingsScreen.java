@@ -369,17 +369,36 @@ public final class SettingsScreen extends Screen {
 		};
 	}
 
+	private static final String SITE = "https://gaelpreixy42-max.github.io/SkyBlockBetterSafari/";
+	private static final String REPO = "https://github.com/gaelpreixy42-max/SkyBlockBetterSafari";
+	/** 0 the patch notes, 1 the website's page. */
+	private int newsPage;
+	/** The bullets, by their place in the notes, that have been opened to their full length. */
+	private final java.util.Set<Integer> opened = new java.util.HashSet<>();
+
 	private boolean overNews(double mx, double my) {
 		return newsW > 0 && mx >= newsX && mx < newsX + newsW && my >= newsY && my < newsY + newsH;
 	}
 
+	private void go(String address) {
+		dev.sbbs.client.ChatLinks.open(this, java.net.URI.create(address));
+	}
+
+	private void pill(GuiGraphicsExtractor g, Theme theme, int x, int y, int w, String text, boolean active, int mouseX,
+		int mouseY, Runnable action) {
+		boolean over = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 15;
+		Draw.round(g, x, y, w, 15, 7, active ? theme.accent() : Draw.alpha(theme.surface(), over ? 1f : 0.55f));
+		g.centeredText(font, Component.literal(text), x + w / 2, y + 4, active ? 0xFF101018 : theme.text());
+		hits.add(new Hit(x, y, w, 15, mx -> action.run(), false));
+	}
+
 	/** A window of its own in the space beside the options; left out when the screen is too narrow for it. */
 	private void drawNewsWindow(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		newsX = left + panelWidth + 8;
-		newsW = Math.min(250, width - newsX - 8);
-		newsY = top;
-		newsH = panelHeight;
-		if (newsW < 160) {
+		newsX = left + panelWidth + 24;
+		newsW = Math.min(214, width - newsX - 8);
+		newsH = panelHeight - 44;
+		newsY = top + 22;
+		if (newsW < 150) {
 			newsW = 0;
 			return;
 		}
@@ -387,61 +406,57 @@ public final class SettingsScreen extends Screen {
 		Draw.card(g, newsX, newsY, newsW, newsH, 0.96f);
 		if (!theme.panels()) Draw.round(g, newsX, newsY, newsW, newsH, 4, 0xFA101010);
 
-		g.text(font, Component.literal("§lWhat's new"), newsX + 10, newsY + 9, theme.accentAt(0));
-		String tagline = "Patch notes";
-		g.text(font, Component.literal(tagline), newsX + newsW - 10 - font.width(tagline), newsY + 9, theme.muted());
+		pill(g, theme, newsX + 8, newsY + 5, 48, "News", newsPage == 0, mouseX, mouseY, () -> {
+			newsPage = 0;
+			newsScroll = 0;
+		});
+		pill(g, theme, newsX + 60, newsY + 5, 58, "Website", newsPage == 1, mouseX, mouseY, () -> {
+			newsPage = 1;
+			newsScroll = 0;
+		});
 		Draw.line(g, newsX + 8, newsY + HEADER - 2, newsW - 16, 1);
+
+		int inner = newsX + 10;
+		int innerWidth = newsW - 26;
+		int viewTop = newsY + HEADER + 3;
+		int viewBottom = newsY + newsH - 8;
+		if (newsPage == 1) {
+			// A thin strip to go back, kept above the page.
+			boolean over = mouseX >= newsX + 8 && mouseX < newsX + newsW - 8 && mouseY >= viewTop && mouseY < viewTop + 12;
+			g.text(font, Component.literal("‹ Back to the news"), inner, viewTop + 2, over ? theme.accent() : theme.muted());
+			hits.add(new Hit(newsX + 8, viewTop, newsW - 16, 12, mx -> {
+				newsPage = 0;
+				newsScroll = 0;
+			}, false));
+			viewTop += 15;
+			viewBottom -= 52;
+		}
 
 		String installed = FabricLoader.getInstance().getModContainer("sbbs")
 			.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
 		int plus = installed.indexOf('+');
 		if (plus >= 0) installed = installed.substring(0, plus);
 
-		int inner = newsX + 10;
-		int innerWidth = newsW - 26;
-		int viewTop = newsY + HEADER + 4;
-		int viewBottom = newsY + newsH - 8;
 		g.enableScissor(newsX + 4, viewTop, newsX + newsW - 4, viewBottom);
 		int y = viewTop + 2 - (int) newsScroll;
-		boolean first = true;
-		for (String[] entry : news()) {
-			switch (entry[0]) {
-				case "h" -> {
-					if (!first) {
-						y += 6;
-						Draw.line(g, inner, y, innerWidth, 1);
-						y += 8;
-					}
-					first = false;
-					boolean current = entry[1].equals(installed);
-					int badge = font.width(entry[1]) + 12;
-					Draw.round(g, inner, y, badge, 14, 7, current ? theme.accent() : Draw.alpha(theme.surface(), 0.95f));
-					g.text(font, Component.literal("§l" + entry[1]), inner + 6, y + 3, current ? 0xFF101018 : theme.text());
-					if (current) {
-						String tag = "installed";
-						int tw = font.width(tag) + 10;
-						Draw.round(g, inner + badge + 5, y + 1, tw, 12, 6, Draw.alpha(0xFF55E58A, 0.25f));
-						g.text(font, Component.literal(tag), inner + badge + 10, y + 3, 0xFF55E58A);
-					}
-					y += 20;
-				}
-				case "s" -> {
-					int colour = sectionColour(entry[1]);
-					Draw.round(g, inner, y + 1, 3, 9, 1, colour);
-					g.text(font, Component.literal(entry[1].toUpperCase(Locale.ROOT)), inner + 8, y + 1, colour);
-					y += 14;
-				}
-				default -> {
-					boolean bullet = entry[0].equals("b");
-					for (var part : font.split(styled(entry[1], bullet, theme), innerWidth - 6)) {
-						g.text(font, part, inner + 4, y, theme.text());
-						y += 10;
-					}
-					y += 3;
-				}
-			}
-		}
+		if (newsPage == 1) y = websitePage(g, theme, inner, innerWidth, y);
+		else y = notes(g, theme, inner, innerWidth, y, viewTop, viewBottom, installed, mouseX, mouseY);
 		g.disableScissor();
+
+		if (newsPage == 1) {
+			int by = newsY + newsH - 56;
+			int bw = newsW - 20;
+			Draw.round(g, inner - 2, by, bw, 15, 7, theme.accent());
+			g.centeredText(font, Component.literal("Open the website"), inner - 2 + bw / 2, by + 4, 0xFF101018);
+			hits.add(new Hit(inner - 2, by, bw, 15, mx -> go(SITE), false));
+			int half = (bw - 4) / 2;
+			Draw.round(g, inner - 2, by + 19, half, 15, 7, Draw.alpha(theme.surface(), 0.9f));
+			g.centeredText(font, Component.literal("Download"), inner - 2 + half / 2, by + 23, theme.text());
+			hits.add(new Hit(inner - 2, by + 19, half, 15, mx -> go(SITE + "download.html"), false));
+			Draw.round(g, inner + 2 + half, by + 19, half, 15, 7, Draw.alpha(theme.surface(), 0.9f));
+			g.centeredText(font, Component.literal("GitHub"), inner + 2 + half + half / 2, by + 23, theme.text());
+			hits.add(new Hit(inner + 2 + half, by + 19, half, 15, mx -> go(REPO), false));
+		}
 
 		newsMax = Math.max(0, y + (int) newsScroll - viewBottom);
 		newsScroll = Math.min(newsScroll, newsMax);
@@ -452,6 +467,119 @@ public final class SettingsScreen extends Screen {
 			Draw.round(g, newsX + newsW - 8, viewTop, 3, track, 1, Draw.alpha(theme.surface(), 0.8f));
 			Draw.round(g, newsX + newsW - 8, at, 3, thumb, 1, theme.accent());
 		}
+	}
+
+	private int notes(GuiGraphicsExtractor g, Theme theme, int inner, int innerWidth, int y, int viewTop, int viewBottom,
+		String installed, int mouseX, int mouseY) {
+		boolean first = true;
+		String version = "";
+		int index = -1;
+		for (String[] entry : news()) {
+			index++;
+			switch (entry[0]) {
+				case "h" -> {
+					version = entry[1];
+					if (!first) {
+						y += 6;
+						Draw.line(g, inner, y, innerWidth, 1);
+						y += 8;
+					}
+					first = false;
+					int badge = font.width(entry[1]) + 12;
+					Draw.round(g, inner, y, badge, 14, 7, Draw.alpha(theme.surface(), 0.95f));
+					g.text(font, Component.literal(entry[1]), inner + 6, y + 3, theme.text());
+					int after = inner + badge + 5;
+					if (entry[1].equals(installed)) {
+						String tag = "installed";
+						int tw = font.width(tag) + 10;
+						Draw.round(g, after, y + 1, tw, 12, 6, Draw.alpha(0xFF55E58A, 0.25f));
+						g.text(font, Component.literal(tag), after + 5, y + 3, 0xFF55E58A);
+					}
+					String link = "GitHub ↗";
+					int lw = font.width(link);
+					int lx = inner + innerWidth - lw;
+					boolean over = mouseX >= lx - 2 && mouseX < lx + lw + 2 && mouseY >= y && mouseY < y + 14;
+					g.text(font, Component.literal(link), lx, y + 3, over ? theme.accent() : theme.muted());
+					String address = REPO + "/releases/tag/v" + entry[1];
+					addHit(lx - 2, y, lw + 4, 14, viewTop, viewBottom, () -> go(address));
+					y += 20;
+				}
+				case "s" -> {
+					int colour = sectionColour(entry[1]);
+					Draw.round(g, inner, y + 1, 3, 9, 1, colour);
+					g.text(font, Component.literal(entry[1].toUpperCase(Locale.ROOT)), inner + 8, y + 1, colour);
+					y += 14;
+				}
+				default -> {
+					boolean bullet = entry[0].equals("b");
+					Component text = styled(entry[1], bullet, theme);
+					int dots = font.width("…") + 2;
+					boolean open = opened.contains(index);
+					var full = font.split(text, innerWidth - 6);
+					boolean long_ = full.size() > 1;
+					var shown = open || !long_ ? full : font.split(text, innerWidth - 6 - dots);
+					int lines = open || !long_ ? shown.size() : 1;
+					int height = lines * 10;
+					if (long_) {
+						boolean over = mouseX >= inner && mouseX < inner + innerWidth && mouseY >= y - 1 && mouseY < y + height
+							&& mouseY >= viewTop && mouseY < viewBottom;
+						if (over) Draw.round(g, inner, y - 1, innerWidth, height + 1, 3, Draw.alpha(theme.surface(), 0.45f));
+						int key = index;
+						addHit(inner, y - 1, innerWidth, height + 1, viewTop, viewBottom, () -> {
+							if (!opened.remove(key)) opened.add(key);
+						});
+					}
+					for (int i = 0; i < lines; i++) {
+						g.text(font, shown.get(i), inner + 4, y + i * 10, theme.text());
+					}
+					if (long_ && !open) {
+						g.text(font, Component.literal("…"), inner + 4 + font.width(shown.get(0)) + 1, y, theme.muted());
+					}
+					y += height + 3;
+				}
+			}
+		}
+		return y;
+	}
+
+	/** Something to click in the notes, limited to what shows in the window. */
+	private void addHit(int x, int y, int w, int h, int top, int bottom, Runnable action) {
+		int from = Math.max(y, top);
+		int to = Math.min(y + h, bottom);
+		if (to > from) hits.add(new Hit(x, from, w, to - from, mx -> action.run(), false));
+	}
+
+	private int websitePage(GuiGraphicsExtractor g, Theme theme, int inner, int innerWidth, int y) {
+		g.text(font, Component.literal("§lSkyBlock Better Stats"), inner, y, theme.accent());
+		y += 13;
+		for (var part : font.split(Component.literal("An item list with recipes, redrawn menus you can rearrange, "
+			+ "smooth teleports and a full companion for the Critter Safari."), innerWidth)) {
+			g.text(font, part, inner, y, theme.muted());
+			y += 10;
+		}
+		y += 6;
+		String[][] features = {
+			{"Item list", "Searchable, with recipes and uses."},
+			{"Custom menus", "Redrawn menus with a layout editor."},
+			{"Fancy look", "Wallpaper and accent colour."},
+			{"Smooth teleports", "Aspects, etherwarp, Wither blades."},
+			{"Critter Safari", "Routes, map and field guide."},
+			{"Party finder chat", "Adverts with a join button."},
+			{"Profit tracking", "Shards and essence, coins per hour."},
+			{"Movable HUD", "Drag, resize, choose panels."},
+		};
+		for (String[] feature : features) {
+			Component line = Component.empty()
+				.append(Component.literal("• ").withStyle(style -> style.withColor(theme.accent() & 0xFFFFFF)))
+				.append(Component.literal(feature[0] + " ").withStyle(style -> style.withBold(true).withColor(theme.accent2() & 0xFFFFFF)))
+				.append(Component.literal(feature[1]).withStyle(style -> style.withColor(theme.text() & 0xFFFFFF)));
+			for (var part : font.split(line, innerWidth - 6)) {
+				g.text(font, part, inner + 4, y, theme.text());
+				y += 10;
+			}
+			y += 3;
+		}
+		return y;
 	}
 
 	private void scrollBar(GuiGraphicsExtractor g, int rowY, int listLeft, int listWidth) {

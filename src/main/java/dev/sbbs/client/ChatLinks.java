@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  * without asking, as in the game's own chat: a window shows the address and offers to open it.
  * The creator's own sites open straight away.
  */
-final class ChatLinks {
+public final class ChatLinks {
 
 	private static final Pattern URL = Pattern.compile("https?://[^\\s<>\"]+", Pattern.CASE_INSENSITIVE);
 	private static final int LINK = 0x55AAFF;
@@ -73,7 +73,7 @@ final class ChatLinks {
 	}
 
 	/** Opens the address a click landed on: straight away for the creator's own, after asking otherwise. */
-	static void open(Screen from, URI uri) {
+	public static void open(Screen from, URI uri) {
 		if (trusted(uri)) {
 			browse(uri);
 		} else {
