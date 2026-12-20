@@ -1024,6 +1024,11 @@ public class SbbsConfig extends Config {
 		@Expose
 		public boolean onlySkyBlock = true;
 
+		@ConfigOption(name = "Auction table", desc = "Beside Manage Auctions: what each of your listings is on sale for, the total, and the coins waiting to be collected.\n§7Only adds up what the menu already shows.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean auctionTable = true;
+
 		@ConfigOption(name = "Open arrow", desc = "Pointing at the arrow on the right edge opens the list. Clicking it closes the list.")
 		@ConfigEditorBoolean
 		@Expose

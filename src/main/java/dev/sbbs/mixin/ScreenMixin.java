@@ -24,6 +24,9 @@ public class ScreenMixin {
 		target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V"))
 	private void sbbs$overlays(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		if (!((Object) this instanceof AbstractContainerScreen<?> screen)) return;
+		if (screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen chest) {
+			dev.sbbs.client.items.AuctionPanel.over(chest, g);
+		}
 		StorageView.over(screen, g, mouseX, mouseY, delta);
 		EnchantView.over(screen, g, mouseX, mouseY, delta);
 		HexView.over(screen, g, mouseX, mouseY, delta);
