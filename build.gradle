@@ -89,7 +89,27 @@ dependencies {
 	implementation("com.terraformersmc:modmenu:${prop('modmenu_version')}")
 }
 
+// The patch notes shown in the options are the changelogs, newest first, folded into one file.
+def newsDir = layout.buildDirectory.dir('generated/news')
+def generateNews = tasks.register('generateNews') {
+	inputs.dir('changelogs')
+	outputs.dir(newsDir)
+	doLast {
+		def files = fileTree('changelogs') { include 'CHANGELOG-*.md' }.files.findAll { it.name ==~ /CHANGELOG-\d+\.\d+\.\d+\.md/ }
+		def rank = { File file ->
+			def m = (file.name =~ /(\d+)\.(\d+)\.(\d+)/)[0]
+			m[1].toInteger() * 1000000 + m[2].toInteger() * 1000 + m[3].toInteger()
+		}
+		files = files.sort { a, b -> rank(b) <=> rank(a) }
+		def out = new File(newsDir.get().asFile, 'assets/sbbs/news.md')
+		out.parentFile.mkdirs()
+		out.text = files.collect { it.getText('UTF-8').replace('\r\n', '\n').trim() }.join('\n\n')
+	}
+}
+sourceSets.main.resources.srcDir(newsDir)
+
 processResources {
+	dependsOn generateNews
 	def expandProps = [version: project.version, minecraft_depends: prop('minecraft_depends'),
 		loader_depends: prop('loader_depends')]
 	inputs.properties expandProps

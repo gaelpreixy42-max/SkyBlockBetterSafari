@@ -16,6 +16,7 @@ import io.github.notenoughupdates.moulconfig.annotations.ConfigEditorColour;
 import io.github.notenoughupdates.moulconfig.annotations.ConfigEditorDropdown;
 import io.github.notenoughupdates.moulconfig.annotations.ConfigEditorSlider;
 import io.github.notenoughupdates.moulconfig.annotations.ConfigOption;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -64,7 +65,7 @@ public final class SettingsScreen extends Screen {
 
 	/** The categories of the SkyBlock tab, by their field in the config; the rest are the Safari's. */
 	private static final Set<String> SKYBLOCK = Set.of("itemList", "search", "menus", "layouts", "items");
-	private static final String[] TABS = {"SkyBlock", "Safari"};
+	private static final String[] TABS = {"SkyBlock", "Safari", "News"};
 
 	private static int tab;
 	private static final int SEARCH_WIDTH = 118;
@@ -176,16 +177,16 @@ public final class SettingsScreen extends Screen {
 		if (!theme.panels()) Draw.round(g, left, top, panelWidth, panelHeight, 4, 0xFA101010);
 
 		g.text(font, Component.literal("§lSBBS §rOptions"), left + 10, top + 9, theme.accentAt(0));
-		int tabX = left + panelWidth / 2 - 72;
+		int tabX = left + panelWidth / 2 - 100;
 		for (int i = 0; i < TABS.length; i++) {
 			int index = i;
-			int x = tabX + i * 74;
+			int x = tabX + i * 66;
 			boolean active = i == tab && query.isBlank();
-			boolean over = mouseX >= x && mouseX < x + 70 && mouseY >= top + 5 && mouseY < top + 21;
-			Draw.round(g, x, top + 5, 70, 16, 8, active ? theme.accent()
+			boolean over = mouseX >= x && mouseX < x + 62 && mouseY >= top + 5 && mouseY < top + 21;
+			Draw.round(g, x, top + 5, 62, 16, 8, active ? theme.accent()
 				: Draw.alpha(theme.surface(), over ? 1f : 0.55f));
-			g.centeredText(font, Component.literal(TABS[i]), x + 35, top + 9, active ? 0xFF101018 : theme.text());
-			hits.add(new Hit(x, top + 5, 70, 16, mx -> {
+			g.centeredText(font, Component.literal(TABS[i]), x + 31, top + 9, active ? 0xFF101018 : theme.text());
+			hits.add(new Hit(x, top + 5, 62, 16, mx -> {
 				tab = index;
 				scroll = 0;
 				search.setValue("");
@@ -203,6 +204,10 @@ public final class SettingsScreen extends Screen {
 			return;
 		}
 
+		if (tab == 2) {
+			drawNews(g, theme);
+			return;
+		}
 		List<Section> sections = tab == 0 ? skyblock : safari;
 		int chosen = Math.min(CHOSEN[tab], sections.size() - 1);
 		Section section = sections.get(chosen);
@@ -311,6 +316,72 @@ public final class SettingsScreen extends Screen {
 			if (!lower.contains(word)) return false;
 		}
 		return true;
+	}
+
+	/** The patch notes, one entry per release as the build folded them into news.md. */
+	private static List<String[]> newsLines;
+
+	private static List<String[]> news() {
+		if (newsLines != null) return newsLines;
+		List<String[]> out = new ArrayList<>();
+		try (var in = SettingsScreen.class.getResourceAsStream("/assets/sbbs/news.md")) {
+			if (in != null) {
+				for (String raw : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+					String text = raw.strip().replace("**", "").replace("`", "");
+					if (text.isEmpty()) continue;
+					if (text.startsWith("## ")) out.add(new String[] {"h", text.substring(3)});
+					else if (text.startsWith("### ")) out.add(new String[] {"s", text.substring(4)});
+					else if (text.startsWith("- ")) out.add(new String[] {"b", text.substring(2)});
+					else out.add(new String[] {"p", text});
+				}
+			}
+		} catch (java.io.IOException unreadable) {
+			// An empty page is the answer.
+		}
+		if (out.isEmpty()) out.add(new String[] {"p", "No patch notes in this build."});
+		newsLines = out;
+		return out;
+	}
+
+	private void drawNews(GuiGraphicsExtractor g, Theme theme) {
+		box(g, "Patch notes", left + 6, top + HEADER + 2, panelWidth - 12, panelHeight - HEADER - 8);
+		int listLeft = left + 16;
+		int listWidth = panelWidth - 36;
+		listTop = top + HEADER + 20;
+		listBottom = top + panelHeight - 14;
+		String installed = FabricLoader.getInstance().getModContainer("sbbs")
+			.map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
+		int plus = installed.indexOf('+');
+		if (plus >= 0) installed = installed.substring(0, plus);
+		g.enableScissor(listLeft, listTop, listLeft + listWidth, listBottom);
+		int y = listTop + 2 - (int) scroll;
+		boolean first = true;
+		for (String[] entry : news()) {
+			switch (entry[0]) {
+				case "h" -> {
+					if (!first) y += 8;
+					first = false;
+					String label = "Version " + entry[1] + (entry[1].equals(installed) ? "  §a(installed)" : "");
+					g.text(font, Component.literal("§l" + label), listLeft, y, theme.accent());
+					Draw.line(g, listLeft, y + 11, listWidth, 1);
+					y += 16;
+				}
+				case "s" -> {
+					g.text(font, Component.literal(entry[1]), listLeft + 2, y, theme.accent2());
+					y += 12;
+				}
+				default -> {
+					boolean bullet = entry[0].equals("b");
+					for (var part : font.split(Component.literal(bullet ? "• " + entry[1] : entry[1]), listWidth - 10)) {
+						g.text(font, part, listLeft + (bullet ? 4 : 2), y, theme.text());
+						y += 10;
+					}
+					y += 2;
+				}
+			}
+		}
+		g.disableScissor();
+		scrollBar(g, y, listLeft, listWidth);
 	}
 
 	private void scrollBar(GuiGraphicsExtractor g, int rowY, int listLeft, int listWidth) {
