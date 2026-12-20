@@ -59,6 +59,9 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 	private static final String MOD_ID = "sbbs";
 	private static final String REPOSITORY = "gaelpreixy42-max/SkyBlockBetterSafari";
 	private static final long MAX_BYTES = 40L << 20;
+	/** Main classes that need nothing from a launcher once started. */
+	private static final java.util.Set<String> DIRECT_STARTS = java.util.Set.of(
+		"net.fabricmc.loader.impl.launch.knot.KnotClient", "net.minecraft.client.main.Main");
 	private static final Pattern VERSION = Pattern.compile("\\d+(\\.\\d+){0,3}");
 
 	/** Where each launch's check says what it did; the game's own log is not open yet at this point. */
@@ -153,6 +156,7 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 		Path stateFile = gameDir.resolve("sbbs-update.txt");
 
 		HttpClient http = HttpClient.newBuilder()
+			.version(HttpClient.Version.HTTP_1_1)
 			.connectTimeout(Duration.ofSeconds(5))
 			.followRedirects(HttpClient.Redirect.NORMAL)
 			.build();
@@ -218,6 +222,7 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 			window.status("Checking the download...", -1);
 			verify(part, size, digest, number + suffix);
 			note("download checked");
+			window.status("Installing...", -1);
 			Files.move(part, ready, StandardCopyOption.REPLACE_EXISTING);
 			Path destination = current.resolveSibling(wanted);
 			List<String> again = relaunchCommand(loader);
@@ -249,6 +254,13 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 			String main = start.contains(" ") ? start.substring(0, start.indexOf(' ')) : start;
 			String classPath = System.getProperty("java.class.path", "");
 			if (main.isEmpty() || main.endsWith(".jar") || classPath.isEmpty()) return null;
+			// Only a game that starts straight from its own main class can be started again from outside.
+			// A launcher with its own entry point (Modrinth, Prism...) talks to the launcher that started it,
+			// which stops listening when the game ends: started alone, the game would fail at once.
+			if (!DIRECT_STARTS.contains(main)) {
+				note("this launcher starts the game through " + main + ": it cannot be restarted from here");
+				return null;
+			}
 			String executable = ProcessHandle.current().info().command().orElse(null);
 			if (executable == null) {
 				boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
@@ -282,30 +294,84 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 			}
 			return;
 		}
+		// A launch command can be longer than Windows lets one command line be, with the class path of
+		// a big mod list. So the java options and the class path go in an argument file that java reads
+		// itself (@file); the rest, which may hold the login of the player, stays off the disk.
+		Path logFile = PreLaunchUpdate.logFile;
+		String argLine = null;
+		Path argFile = ready.resolveSibling("relaunch.args");
+		if (again != null) {
+			int cp = again.indexOf("-cp");
+			if (cp < 1 || cp + 2 >= again.size()) throw new IOException("no class path to restart with");
+			StringBuilder file = new StringBuilder();
+			for (String option : again.subList(1, cp + 2)) file.append(argFileQuote(option)).append('\n');
+			Files.write(argFile, file.toString().getBytes(nativeCharset()));
+			StringBuilder line = new StringBuilder(windowsQuote("@" + argFile));
+			for (String argument : again.subList(cp + 2, again.size())) line.append(' ').append(windowsQuote(argument));
+			argLine = line.toString();
+		}
+		// The long values come first and only set variables. What waits for the game to close comes last.
 		StringBuilder script = new StringBuilder();
 		script.append("function D($s){[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($s))}\n");
-		script.append("try{Wait-Process -Id ").append(ProcessHandle.current().pid()).append(" -Timeout 300 -ErrorAction Stop}catch{}\n");
-		script.append("$gone=$false;for($i=0;$i -lt 40;$i++){try{Remove-Item -LiteralPath (D '").append(b64(old.toString()))
-			.append("') -Force -ErrorAction Stop;$gone=$true;break}catch{Start-Sleep 1}}\n");
-		script.append("if($gone){Move-Item -LiteralPath (D '").append(b64(ready.toString())).append("') -Destination (D '")
-			.append(b64(destination.toString())).append("') -Force}\n");
+		script.append("$old=D '").append(b64(old.toString())).append("'\n");
+		script.append("$ready=D '").append(b64(ready.toString())).append("'\n");
+		script.append("$dest=D '").append(b64(destination.toString())).append("'\n");
+		script.append("$log=D '").append(b64(logFile == null ? "" : logFile.toString())).append("'\n");
+		script.append("function L($m){if($log){try{Add-Content -LiteralPath $log -Value ((Get-Date -Format HH:mm:ss)+' helper: '+$m) -Encoding UTF8}catch{}}}\n");
 		if (again != null) {
-			StringBuilder line = new StringBuilder();
-			for (String argument : again.subList(1, again.size())) {
-				if (line.length() > 0) line.append(' ');
-				line.append(windowsQuote(argument));
-			}
-			script.append("if($gone){Start-Process -FilePath (D '").append(b64(again.get(0))).append("') -ArgumentList (D '")
-				.append(b64(line.toString())).append("') -WorkingDirectory (D '")
-				.append(b64(Path.of("").toAbsolutePath().toString())).append("')}\n");
+			script.append("$exe=D '").append(b64(again.get(0))).append("'\n");
+			script.append("$argline=D '").append(b64(argLine)).append("'\n");
+			script.append("$dir=D '").append(b64(Path.of("").toAbsolutePath().toString())).append("'\n");
+			script.append("$args1=D '").append(b64(argFile.toString())).append("'\n");
+			script.append("$err=D '").append(b64(ready.resolveSibling("game-errors.txt").toString())).append("'\n");
+		}
+		script.append("L 'waiting for the game to close'\n");
+		script.append("try{Wait-Process -Id ").append(ProcessHandle.current().pid()).append(" -Timeout 300 -ErrorAction Stop}catch{L ('wait: '+$_.Exception.Message)}\n");
+		script.append("$gone=$false;for($i=0;$i -lt 40;$i++){try{Remove-Item -LiteralPath $old -Force -ErrorAction Stop;$gone=$true;break}catch{Start-Sleep 1}}\n");
+		script.append("if(-not $gone){L 'the old jar could not be removed'}\n");
+		script.append("if($gone){try{Move-Item -LiteralPath $ready -Destination $dest -Force -ErrorAction Stop;L 'new jar in place'}catch{L ('move: '+$_.Exception.Message);$gone=$false}}\n");
+		if (again != null) {
+			script.append("if($gone){try{$p=Start-Process -FilePath $exe -ArgumentList $argline -WorkingDirectory $dir -RedirectStandardError $err -PassThru -ErrorAction Stop;L ('game started, process '+$p.Id);Start-Sleep 10;if($p.HasExited){L ('the game stopped by itself, code '+$p.ExitCode)}else{L 'the game is running'}}catch{L ('start: '+$_.Exception.Message)}}\n");
+			script.append("Remove-Item -LiteralPath $args1 -Force -ErrorAction SilentlyContinue\n");
 		}
 		// The script goes in through the pipe, which keeps it, and the launch arguments it may carry,
 		// off the disk and out of a command line that has a length limit.
 		Process helper = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
 			"-ExecutionPolicy", "Bypass", "-Command", "-")
 			.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-		try (var in = helper.getOutputStream()) {
-			in.write(script.toString().getBytes(StandardCharsets.US_ASCII));
+		byte[] bytes = script.toString().getBytes(StandardCharsets.US_ASCII);
+		Thread writer = new Thread(() -> {
+			try (var in = helper.getOutputStream()) {
+				in.write(bytes);
+			} catch (IOException closed) {
+				// Seen below: the helper did not get it all.
+			}
+		}, "sbbs-update-helper");
+		writer.setDaemon(true);
+		writer.start();
+		try {
+			writer.join(8000);
+		} catch (InterruptedException interrupted) {
+			Thread.currentThread().interrupt();
+		}
+		if (writer.isAlive()) {
+			// A helper left waiting would swap the jar and start the game after the player closes it.
+			helper.destroyForcibly();
+			throw new IOException("the helper did not take its script");
+		}
+	}
+
+	/** One argument of a java argument file: in quotes, with \\ and \" escaped. */
+	private static String argFileQuote(String value) {
+		return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+	}
+
+	/** The charset java reads an argument file in: the one of the system. */
+	private static java.nio.charset.Charset nativeCharset() {
+		try {
+			return java.nio.charset.Charset.forName(System.getProperty("native.encoding", java.nio.charset.Charset.defaultCharset().name()));
+		} catch (Exception unknown) {
+			return java.nio.charset.Charset.defaultCharset();
 		}
 	}
 
@@ -365,14 +431,19 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 		HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
 		if (response.statusCode() != 200) throw new IOException("HTTP " + response.statusCode());
 		long total = 0;
-		byte[] buffer = new byte[16384];
+		int shown = -1;
+		byte[] buffer = new byte[65536];
 		try (InputStream in = response.body(); var out = Files.newOutputStream(target)) {
 			int read;
 			while ((read = in.read(buffer)) > 0) {
 				total += read;
 				if (total > size) throw new IOException("larger than announced");
 				out.write(buffer, 0, read);
-				window.status(null, (int) (total * 100 / size));
+				int percent = (int) (total * 100 / size);
+				if (percent != shown) {
+					shown = percent;
+					window.status(null, percent);
+				}
 			}
 		}
 		if (total != size) throw new IOException("incomplete download");
