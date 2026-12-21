@@ -17,7 +17,7 @@ What the mod sends, and why: [PRIVACY.md](PRIVACY.md). MIT licence (see [LICENSE
 *Movable HUD: drag any panel and scroll to resize it.*
 
 ![Show my armor and the SBBS tag](screenshots/curseforge/2-armor-and-tag.jpg)
-*Show my armor, next to the animated `[SBBS]` tag.*
+*Show my armor, next to the SBBS icon.*
 
 ![Routes and targets](screenshots/curseforge/3-navigation-targets.jpg)
 *Routes and targets in the cavern.*
@@ -46,7 +46,7 @@ What the mod sends, and why: [PRIVACY.md](PRIVACY.md). MIT licence (see [LICENSE
 - **N** shows or hides the marks
 - Party finder (on by default, `/sbbs pf` opens it): Safari adverts at the entrance in Torrhus Canyon, as a banner with a join button. With the chat joined, adverts seen by other players of the mod are shared, and players can list their own party and ask to join others. A player who clicks Ask is invited by the leader automatically (option "Invite automatically", on by default) and accepts for themselves; only a click triggers it. Adverts of players without the mod can be requested, and are removed after a request or 2 minutes
 - Full-screen warning when you arrive in the Safari with fewer than four players in the tab list
-- Other people running the mod get `[SBBS]` after their name (it says so in party chat on arrival; options "Tag other mod users" and "Tag outside the Safari")
+- Other people running the mod get the SBBS icon after their name (it says so in party chat on arrival; options "Tag other mod users" and "Tag outside the Safari")
 - Update notice in chat with a download button (option "New version")
 - Cosmetic option "Show my armor": draws the armor you were wearing on your own character inside the Safari, custom helmets included (picture only, for you only; dyes, animated dyes and skins kept)
 - Optional objectives per biome, with a route (off by default; `J` skips one)
@@ -56,7 +56,7 @@ What the mod sends, and why: [PRIVACY.md](PRIVACY.md). MIT licence (see [LICENSE
 - **SBBS chat**, a chat for everyone who uses the mod (you join it first; `Y` or the Chat button on the run screen, the options and the pause menu). Lines read `[USER] Name: text`; the creator is `[OWNER]`. Commands typed there (`/p ...`) go to the game as usual and are never sent to the others. `/sbbs chat mute <name>` hides a player. See [PRIVACY.md](PRIVACY.md)
 - **SBBS Options** and **SBBS Chat** buttons on the pause menu
 - Profit is paused on the alpha server
-- Animated red-and-black `[SBBS]` tag for the creator
+- SBBS icon and animated name for the creator
 - Session profit panel: shards, Safari Essence and Rainbow Feathers at bazaar prices, with coins per
   hour, for the session and for all runs together (`/sbbs profit`, `/sbbs profit reset [all]`)
 - Creator badge in the tab list, in chat and above the head for GaelPreixy, seen by players who have SBBS

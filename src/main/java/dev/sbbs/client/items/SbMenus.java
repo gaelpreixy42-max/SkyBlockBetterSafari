@@ -169,7 +169,7 @@ public final class SbMenus {
 			int x = left + slot.x - 1;
 			int y = top + slot.y - 1;
 			boolean over = mouseX >= x && mouseX < x + 18 && mouseY >= y && mouseY < y + 18;
-			slot(g, slot.getItem(), x, y, slot.index >= chest, over, accent, config.rarityColours);
+			slot(g, slot.getItem(), x, y, slot.index >= chest, over, accent);
 		}
 	}
 
@@ -186,16 +186,16 @@ public final class SbMenus {
 		g.fill(left + 7, top + 15, left + width - 7, top + 16, Draw.alpha(accent, 0.12f));
 		g.fill(left + 7, top + 15, left + 31, top + 16, Draw.alpha(accent, 0.6f));
 		// The player's own things sit in a darker well.
-		if (inventory) nine(g, PANEL, left + 4, top + height - 96, width - 8, 93, 8, 96, Shade.pick(0x47000000, 0x24000000));
+		if (inventory) nine(g, PANEL, left + 4, top + height - 96, width - 8, 93, 8, 96, Draw.alpha(0xFF000000, (Shade.light() ? 0.14f : 0.28f) * (Fancy.on() ? Fancy.opacity() : 1f)));
 	}
 
 	private static void slot(GuiGraphicsExtractor g, ItemStack stack, int x, int y, boolean own, boolean over,
-		int accent, boolean rarity) {
+		int accent) {
 		Seen seen = stack.isEmpty() ? null : seen(stack);
 		if (seen == null) {
 			quad(g, TILE, x, y, 18, 18, 72, 72, Draw.alpha(Shade.base(), Shade.layer(over ? 0.16f : 0.055f)));
 		} else if (!own && seen.kind != Kind.BLANK && Fancy.on()) {
-			button(g, seen, x, y, over, accent, rarity);
+			button(g, seen, x, y, over, accent);
 		} else if (!own && seen.kind != Kind.BLANK) {
 			// On the joined shape: the one under the mouse lights up in the colour of its name.
 			int colour = seen.colour == 0 ? accent : Shade.ink(seen.colour);
@@ -203,8 +203,6 @@ public final class SbMenus {
 				quad(g, GLOW, x - 5, y - 5, 28, 28, 112, 112, Draw.alpha(colour, 0.5f));
 				quad(g, TILE, x, y, 18, 18, 72, 72, Draw.alpha(colour, 0.25f));
 				quad(g, EDGE, x, y, 18, 18, 72, 72, Draw.alpha(colour, 1f));
-			} else if (rarity && seen.kind == Kind.ITEM && seen.colour != 0) {
-				quad(g, TILE, x, y, 18, 18, 72, 72, Draw.alpha(colour, 0.2f));
 			}
 			if (seen.kind == Kind.ON || seen.kind == Kind.OFF) {
 				boolean on = seen.kind == Kind.ON;
@@ -212,22 +210,20 @@ public final class SbMenus {
 				quad(g, KNOB, x + (on ? 10 : 2), y + 6, 6, 6, 24, 24, 0xFFFFFFFF);
 			}
 		} else if (seen.kind != Kind.BLANK || own) {
-			boolean tinted = rarity && seen.colour != 0;
-			int colour = tinted ? Shade.ink(seen.colour) : Shade.base();
-			quad(g, TILE, x, y, 18, 18, 72, 72, Draw.alpha(colour, tinted ? Shade.layer(over ? 0.36f : 0.2f) : Shade.layer(over ? 0.22f : 0.1f)));
-			quad(g, EDGE, x, y, 18, 18, 72, 72, Draw.alpha(colour, over ? 1f : tinted ? 0.85f : Shade.layer(0.25f)));
+			// The rarity is the circle behind the item (RarityCircle), not a tint of the tile.
+			int colour = Shade.base();
+			quad(g, TILE, x, y, 18, 18, 72, 72, Draw.alpha(colour, Shade.layer(over ? 0.22f : 0.1f)));
+			quad(g, EDGE, x, y, 18, 18, 72, 72, Draw.alpha(colour, over ? 1f : Shade.layer(0.25f)));
 		}
 	}
 
 	/** A button of the fancy look, on the joined shape: it lights up smoothly under the mouse. */
-	private static void button(GuiGraphicsExtractor g, Seen seen, int x, int y, boolean over, int accent, boolean rarity) {
-		boolean tinted = rarity && seen.kind == Kind.ITEM && seen.colour != 0;
+	private static void button(GuiGraphicsExtractor g, Seen seen, int x, int y, boolean over, int accent) {
 		int colour = seen.colour == 0 ? accent : Shade.ink(seen.colour);
 		float lit = Fancy.hover(x * 4096 + y, over);
 		if (lit > 0) quad(g, GLOW, x - 5, y - 5, 28, 28, 112, 112, Draw.alpha(colour, 0.45f * lit));
 		g.pose().pushMatrix();
 		g.pose().translate(0.5f, 0.5f);
-		if (tinted) quad(g, TILE, x, y, 17, 17, 72, 72, Draw.alpha(colour, 0.2f));
 		quad(g, TILE, x, y, 17, 17, 72, 72, Draw.alpha(colour, 0.3f * lit));
 		quad(g, EDGE, x, y, 17, 17, 72, 72, Draw.alpha(colour, lit));
 		g.pose().popMatrix();
@@ -293,7 +289,8 @@ public final class SbMenus {
 			int py = y + (quarter >> 1) * 9;
 			// The fancy look is glass: the window's picture shows through the shape.
 			boolean fancy = Fancy.on();
-			piece(g, JOIN, px, py, shape, quarter, fancy ? Shade.pick(Draw.mix(0xFF081A30, Fancy.base(), Fancy.chosen() == 0 ? 0f : 0.2f) & 0xFFFFFF | 0xB0000000, 0x98FFFFFF) : Shade.pick(0xFF262C40, 0xFF9CA1B0));
+			piece(g, JOIN, px, py, shape, quarter, fancy ? Draw.alpha(Shade.pick(Draw.mix(0xFF081A30, Fancy.base(), Fancy.chosen() == 0 ? 0f : 0.2f), 0xFFFFFFFF),
+				(Shade.light() ? 0.6f : 0.69f) * Fancy.opacity()) : Shade.pick(0xFF262C40, 0xFF9CA1B0));
 			piece(g, JOIN_EDGE, px, py, shape, quarter, fancy ? Draw.alpha(Shade.light() ? Fancy.base() : Draw.mix(Fancy.base(), 0xFFFFFFFF, 0.3f), Shade.light() ? 0.38f : 0.26f) : Draw.alpha(accent, 0.3f));
 		}
 	}

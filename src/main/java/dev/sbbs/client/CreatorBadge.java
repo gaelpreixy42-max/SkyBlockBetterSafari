@@ -15,13 +15,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The creator's badge in the tab list, in chat and above their head: {@code [SBBS]} after their name, and the name
+ * The creator's badge in the tab list, in chat and above their head: the mod's icon after their name, and the name
  * itself in pink and blue flowing from left to right.
  *
  * <p>Drawn by the mod, so it is seen by whoever has the mod installed and nobody else.
  *
  * <p>Other people running the mod, once {@link ModUsers} knows them, get the same
- * {@code [SBBS]} after their name inside the Safari, with the name left as it is.
+ * icon after their name inside the Safari, with the name left as it is.
  */
 public final class CreatorBadge {
 
@@ -31,14 +31,12 @@ public final class CreatorBadge {
 	/** The creator's tag flows between these, the way the name does between pink and blue. */
 	private static final int RED = 0xFF2A2A;
 	private static final int BLACK = 0x1E1E1E;
-	/** Where the letters of the tag start in the badge: after the name, a space and a bracket. */
+	/** Where the letters of an owner tag start on the colour wave: after the name and a space. */
 	private static final int TAG_AT = CREATOR.length() + 2;
-	private static final String TAG_WORD = "SBBS";
-	/** Minecraft's own dark grey and dark red, which survive being turned into colour codes. */
-	private static final int BRACKET_COLOUR = 0x555555;
-	private static final int TAG_COLOUR = 0xAA0000;
+	/** The mod's icon, a picture the default font gets from the mod (assets/minecraft/font/default.json). */
+	private static final String ICON = "\uE5BB";
 	/** What follows the name once decorated. */
-	private static final String SUFFIX = " " + Chat.TAG.strip();
+	private static final String SUFFIX = " " + ICON;
 	/** The name and tag as they read once decorated; only this is animated. */
 	private static final int[] BADGE = (CREATOR + SUFFIX).codePoints().toArray();
 	/** How long the colours take to travel one full cycle. */
@@ -99,15 +97,10 @@ public final class CreatorBadge {
 		} else {
 			copy(result, letters, at, end);
 		}
-		result.append(tagPart(" [", BRACKET_COLOUR));
-		if (name.equals(CREATOR)) {
-			for (int i = 0; i < TAG_WORD.length(); i++) {
-				result.append(tagPart(String.valueOf(TAG_WORD.charAt(i)), tagColourAt(TAG_AT + i)));
-			}
-		} else {
-			result.append(tagPart(TAG_WORD, TAG_COLOUR));
-		}
-		result.append(tagPart("]", BRACKET_COLOUR));
+		result.append(Component.literal(" "));
+		// White, so that the picture keeps its own colours.
+		result.append(Component.literal(ICON).withStyle(Style.EMPTY.withColor(0xFFFFFF)
+			.withBold(false).withItalic(false).withUnderlined(false).withStrikethrough(false).withObfuscated(false)));
 		copy(result, letters, tagged ? end + SUFFIX.length() : end, letters.size());
 		return result;
 	}
@@ -118,10 +111,6 @@ public final class CreatorBadge {
 		}
 		Minecraft client = Minecraft.getInstance();
 		return client.player != null && text.contains(client.player.getScoreboardName());
-	}
-
-	private static Component tagPart(String text, int colour) {
-		return Component.literal(text).withStyle(Style.EMPTY.withColor(colour).withBold(false));
 	}
 
 	/**
@@ -154,8 +143,6 @@ public final class CreatorBadge {
 				Style shown = style;
 				if (letter >= 0 && letter < CREATOR.length()) {
 					shown = style.withColor(TextColor.fromRgb(colourAt(letter)));
-				} else if (letter >= TAG_AT && letter < TAG_AT + TAG_WORD.length()) {
-					shown = style.withColor(TextColor.fromRgb(tagColourAt(letter)));
 				}
 				return sink.accept(index, shown, codePoint);
 			});
@@ -178,7 +165,7 @@ public final class CreatorBadge {
 
 	/**
 	 * The colour of one letter of an {@code OWNER} tag in the chat: the same red and black,
-	 * on the same wave, as the creator's {@code [SBBS]}.
+	 * on the same wave, carried on after the creator's name.
 	 */
 	static int ownerTagColour(int letter) {
 		return tagColourAt(TAG_AT + letter);

@@ -31,10 +31,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -51,17 +49,13 @@ import java.util.zip.ZipFile;
  * leaves the game starting as usual. Turn it off with "Update on launch" in the Advanced settings.
  *
  * <p>A running jar cannot be deleted on Windows, so the swap is done by a small process that waits
- * for the game to close and then starts the game again with the same options and arguments. If the
- * start command cannot be worked out, the game just closes and has to be started by hand.
+ * for the game to close; the player is asked to start the game again.
  */
 public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 
 	private static final String MOD_ID = "sbbs";
 	private static final String REPOSITORY = "gaelpreixy42-max/SkyBlockBetterSafari";
 	private static final long MAX_BYTES = 40L << 20;
-	/** Main classes that need nothing from a launcher once started. */
-	private static final java.util.Set<String> DIRECT_STARTS = java.util.Set.of(
-		"net.fabricmc.loader.impl.launch.knot.KnotClient", "net.minecraft.client.main.Main");
 	private static final Pattern VERSION = Pattern.compile("\\d+(\\.\\d+){0,3}");
 
 	/** Where each launch's check says what it did; the game's own log is not open yet at this point. */
@@ -225,16 +219,11 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 			window.status("Installing...", -1);
 			Files.move(part, ready, StandardCopyOption.REPLACE_EXISTING);
 			Path destination = current.resolveSibling(wanted);
-			List<String> again = relaunchCommand(loader);
-			note(again == null ? "no command to restart the game was worked out"
-				: "the game will restart with " + (again.size() - 1) + " arguments");
-			install(current, ready, destination, again);
+			install(current, ready, destination);
 			note("the new jar is waiting to replace the old one; the game closes now");
 			Files.deleteIfExists(stateFile);
-			window.status(again == null
-				? "SBBS " + number + " is ready. The game closes now: start it again."
-				: "SBBS " + number + " is ready. Restarting the game...", 100);
-			Thread.sleep(2500);
+			window.status("SBBS " + number + " is installed. Please restart your game.", 100);
+			Thread.sleep(6000);
 		} catch (Throwable failed) {
 			Files.deleteIfExists(part);
 			window.close();
@@ -245,97 +234,30 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 	}
 
 	/**
-	 * The command that starts this same game again, or null when it cannot be told: the java that runs
-	 * it, its options and class path, the class that starts it and the arguments the launcher gave.
+	 * Puts the new jar in place of the old one. Windows holds the running jar, so there a small
+	 * PowerShell helper does it once the game has closed.
 	 */
-	private static List<String> relaunchCommand(FabricLoader loader) {
-		try {
-			String start = System.getProperty("sun.java.command", "").trim();
-			String main = start.contains(" ") ? start.substring(0, start.indexOf(' ')) : start;
-			String classPath = System.getProperty("java.class.path", "");
-			if (main.isEmpty() || main.endsWith(".jar") || classPath.isEmpty()) return null;
-			// Only a game that starts straight from its own main class can be started again from outside.
-			// A launcher with its own entry point (Modrinth, Prism...) talks to the launcher that started it,
-			// which stops listening when the game ends: started alone, the game would fail at once.
-			if (!DIRECT_STARTS.contains(main)) {
-				note("this launcher starts the game through " + main + ": it cannot be restarted from here");
-				return null;
-			}
-			String executable = ProcessHandle.current().info().command().orElse(null);
-			if (executable == null) {
-				boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
-				executable = Path.of(System.getProperty("java.home"), "bin", windows ? "javaw.exe" : "java").toString();
-			}
-			List<String> command = new ArrayList<>();
-			command.add(executable);
-			command.addAll(java.lang.management.ManagementFactory.getRuntimeMXBean().getInputArguments());
-			command.add("-cp");
-			command.add(classPath);
-			command.add(main);
-			command.addAll(java.util.Arrays.asList(loader.getLaunchArguments(false)));
-			return command;
-		} catch (Throwable unknown) {
-			return null;
-		}
-	}
-
-	/**
-	 * Puts the new jar where the old one is and, when there is a command for it, starts the game again.
-	 * Systems that allow deleting a running jar do it now; Windows does it once the game has closed.
-	 */
-	private static void install(Path old, Path ready, Path destination, List<String> again) throws IOException {
+	private static void install(Path old, Path ready, Path destination) throws IOException {
 		boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
 		if (!windows) {
 			Files.delete(old);
 			Files.move(ready, destination, StandardCopyOption.REPLACE_EXISTING);
-			if (again != null) {
-				new ProcessBuilder(again).directory(Path.of("").toAbsolutePath().toFile())
-					.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-			}
 			return;
 		}
-		// A launch command can be longer than Windows lets one command line be, with the class path of
-		// a big mod list. So the java options and the class path go in an argument file that java reads
-		// itself (@file); the rest, which may hold the login of the player, stays off the disk.
-		Path logFile = PreLaunchUpdate.logFile;
-		String argLine = null;
-		Path argFile = ready.resolveSibling("relaunch.args");
-		if (again != null) {
-			int cp = again.indexOf("-cp");
-			if (cp < 1 || cp + 2 >= again.size()) throw new IOException("no class path to restart with");
-			StringBuilder file = new StringBuilder();
-			for (String option : again.subList(1, cp + 2)) file.append(argFileQuote(option)).append('\n');
-			Files.write(argFile, file.toString().getBytes(nativeCharset()));
-			StringBuilder line = new StringBuilder(windowsQuote("@" + argFile));
-			for (String argument : again.subList(cp + 2, again.size())) line.append(' ').append(windowsQuote(argument));
-			argLine = line.toString();
-		}
-		// The long values come first and only set variables. What waits for the game to close comes last.
+		Path log = logFile;
 		StringBuilder script = new StringBuilder();
 		script.append("function D($s){[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($s))}\n");
 		script.append("$old=D '").append(b64(old.toString())).append("'\n");
 		script.append("$ready=D '").append(b64(ready.toString())).append("'\n");
 		script.append("$dest=D '").append(b64(destination.toString())).append("'\n");
-		script.append("$log=D '").append(b64(logFile == null ? "" : logFile.toString())).append("'\n");
+		script.append("$log=D '").append(b64(log == null ? "" : log.toString())).append("'\n");
 		script.append("function L($m){if($log){try{Add-Content -LiteralPath $log -Value ((Get-Date -Format HH:mm:ss)+' helper: '+$m) -Encoding UTF8}catch{}}}\n");
-		if (again != null) {
-			script.append("$exe=D '").append(b64(again.get(0))).append("'\n");
-			script.append("$argline=D '").append(b64(argLine)).append("'\n");
-			script.append("$dir=D '").append(b64(Path.of("").toAbsolutePath().toString())).append("'\n");
-			script.append("$args1=D '").append(b64(argFile.toString())).append("'\n");
-			script.append("$err=D '").append(b64(ready.resolveSibling("game-errors.txt").toString())).append("'\n");
-		}
 		script.append("L 'waiting for the game to close'\n");
 		script.append("try{Wait-Process -Id ").append(ProcessHandle.current().pid()).append(" -Timeout 300 -ErrorAction Stop}catch{L ('wait: '+$_.Exception.Message)}\n");
 		script.append("$gone=$false;for($i=0;$i -lt 40;$i++){try{Remove-Item -LiteralPath $old -Force -ErrorAction Stop;$gone=$true;break}catch{Start-Sleep 1}}\n");
 		script.append("if(-not $gone){L 'the old jar could not be removed'}\n");
-		script.append("if($gone){try{Move-Item -LiteralPath $ready -Destination $dest -Force -ErrorAction Stop;L 'new jar in place'}catch{L ('move: '+$_.Exception.Message);$gone=$false}}\n");
-		if (again != null) {
-			script.append("if($gone){try{$p=Start-Process -FilePath $exe -ArgumentList $argline -WorkingDirectory $dir -RedirectStandardError $err -PassThru -ErrorAction Stop;L ('game started, process '+$p.Id);Start-Sleep 10;if($p.HasExited){L ('the game stopped by itself, code '+$p.ExitCode)}else{L 'the game is running'}}catch{L ('start: '+$_.Exception.Message)}}\n");
-			script.append("Remove-Item -LiteralPath $args1 -Force -ErrorAction SilentlyContinue\n");
-		}
-		// The script goes in through the pipe, which keeps it, and the launch arguments it may carry,
-		// off the disk and out of a command line that has a length limit.
+		script.append("if($gone){try{Move-Item -LiteralPath $ready -Destination $dest -Force -ErrorAction Stop;L 'new jar in place'}catch{L ('move: '+$_.Exception.Message)}}\n");
+		// The script goes in through the pipe, which keeps it off the disk.
 		Process helper = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
 			"-ExecutionPolicy", "Bypass", "-Command", "-")
 			.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
@@ -355,47 +277,14 @@ public final class PreLaunchUpdate implements PreLaunchEntrypoint {
 			Thread.currentThread().interrupt();
 		}
 		if (writer.isAlive()) {
-			// A helper left waiting would swap the jar and start the game after the player closes it.
+			// A helper left waiting would swap the jar after the player closes the game.
 			helper.destroyForcibly();
 			throw new IOException("the helper did not take its script");
 		}
 	}
 
-	/** One argument of a java argument file: in quotes, with \\ and \" escaped. */
-	private static String argFileQuote(String value) {
-		return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
-	}
-
-	/** The charset java reads an argument file in: the one of the system. */
-	private static java.nio.charset.Charset nativeCharset() {
-		try {
-			return java.nio.charset.Charset.forName(System.getProperty("native.encoding", java.nio.charset.Charset.defaultCharset().name()));
-		} catch (Exception unknown) {
-			return java.nio.charset.Charset.defaultCharset();
-		}
-	}
-
 	private static String b64(String text) {
 		return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
-	}
-
-	/** One argument as Windows' command-line rules want it. */
-	static String windowsQuote(String argument) {
-		if (!argument.isEmpty() && argument.chars().noneMatch(ch -> ch == ' ' || ch == '\t' || ch == '"')) return argument;
-		StringBuilder out = new StringBuilder("\"");
-		int backslashes = 0;
-		for (char ch : argument.toCharArray()) {
-			if (ch == '\\') {
-				backslashes++;
-			} else if (ch == '"') {
-				out.append("\\".repeat(backslashes * 2 + 1)).append('"');
-				backslashes = 0;
-			} else {
-				out.append("\\".repeat(backslashes)).append(ch);
-				backslashes = 0;
-			}
-		}
-		return out.append("\\".repeat(backslashes * 2)).append('"').toString();
 	}
 
 	private static boolean enabled(Path config) {

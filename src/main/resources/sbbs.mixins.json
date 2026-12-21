@@ -6,7 +6,7 @@
 	"client": ["AvatarRendererMixin", "CameraMixin", "ContainerScreenAccessor", "ContainerScreenMixin",
     "SlotAccessor",
     "ScreenMixin", "ContainerMenuMixin",
-    "ReiOverlayMixin", "TeleportPacketMixin", "ChatComponentMixin", "CritterModMixin", "FontMixin", "PlayerTabOverlayMixin"],
+    "ReiOverlayMixin", "ItemDrawMixin", "TeleportPacketMixin", "ChatComponentMixin", "CritterModMixin", "FontMixin", "PlayerTabOverlayMixin"],
 	"injectors": {
 		"defaultRequire": 1
 	}

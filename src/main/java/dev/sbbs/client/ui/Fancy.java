@@ -68,6 +68,27 @@ public final class Fancy {
 		return stored == 0 ? DEFAULT_ACCENT : stored;
 	}
 
+	/** The second colour of a gradient, or 0 when there is one colour only. */
+	public static int second() {
+		int stored = ConfigManager.get().menus.fancyAccent2;
+		return stored == 0 ? 0 : stored | 0xFF000000;
+	}
+
+	/**
+	 * How much of what lies behind the menu's contents is left: 1 unless see-through is on. The
+	 * wallpaper, its shadow, its tints and the dimming of the game all follow it.
+	 */
+	public static float opacity() {
+		var menus = ConfigManager.get().menus;
+		return menus.fancy && menus.fancyTransparent
+			? 1f - Math.clamp(menus.wallpaperTransparency, 0, 90) / 100f : 1f;
+	}
+
+	/** Whether the game's own dimming behind a menu gives way to a lighter one of ours. */
+	public static boolean seeThrough() {
+		return on() && ConfigManager.get().menus.fancyTransparent;
+	}
+
 	/** Whether the red-and-black SkyBlock wallpaper is the one in use. */
 	public static boolean skyblock() {
 		return ConfigManager.get().menus.fancyWallpaper == 1;
@@ -96,17 +117,19 @@ public final class Fancy {
 			// A chosen colour is darkened until it reads on pale glass.
 			int accent = chosen() == 0 ? 0xFF8A5D00 : Draw.mix(base, 0xFF241D12, 0.45f);
 			int accent2 = chosen() == 0 ? 0xFFD8AA3E : Draw.mix(base, 0xFFFFFFFF, 0.25f);
+			if (second() != 0) accent2 = Draw.mix(second(), 0xFF241D12, 0.45f);
 			return new Theme(0xFFFDF8, 0xF4EFE3, 0xF3EAD8, 0xDED2B8, accent, accent2, 0xFF241D12, 0xFF524934, true);
 		}
 		int accent2 = chosen() == 0 ? 0xFFC4F0FB : Draw.mix(base, 0xFFFFFFFF, 0.75f);
+		if (second() != 0) accent2 = second();
 		return new Theme(0x061221, 0x02060C, 0x0A1A30, 0x15426B, base, accent2, 0xFFF2FAFF, 0xFFBCD8EE, true);
 	}
 
 	private static Identifier picture(boolean light, boolean frost) {
 		if (skyblock()) {
-			return FancyTint.picture(light ? SKY_LIGHT : SKY, light ? SKY_LIGHT_BLUR : SKY_BLUR, light, chosen(), frost, true);
+			return FancyTint.picture(light ? SKY_LIGHT : SKY, light ? SKY_LIGHT_BLUR : SKY_BLUR, light, chosen(), second(), frost, true);
 		}
-		return FancyTint.picture(light ? LIGHT : DARK, light ? LIGHT_BLUR : DARK_BLUR, light, chosen(), frost, false);
+		return FancyTint.picture(light ? LIGHT : DARK, light ? LIGHT_BLUR : DARK_BLUR, light, chosen(), second(), frost, false);
 	}
 
 	/** A button or a box, in the fancy look or not. */
@@ -158,10 +181,10 @@ public final class Fancy {
 		pictureY = py + (int) Math.round((h - pictureHeight) * (0.5 + 0.3 * Math.cos(turn) + 0.3 * Math.clamp(mouseY, -0.5, 0.5)));
 
 		SbShapes.nine(g, SHADOW, left - 11, top - 11, width + 22, height + 22, 16, 192,
-			Draw.alpha(0xFF000000, (light ? 0.4f : 0.7f) * fade));
+			Draw.alpha(0xFF000000, (light ? 0.4f : 0.7f) * opacity() * fade));
 		rounded(g, picture(light, false), left, top, width, height,
-			Draw.alpha(0xFFFFFFFF, (light ? 0.86f : 0.84f) * fade),
-			Draw.alpha(deep(), (light ? 0.3f : 0.25f) * fade));
+			Draw.alpha(0xFFFFFFFF, (light ? 0.86f : 0.84f) * opacity() * fade),
+			Draw.alpha(deep(), (light ? 0.3f : 0.25f) * opacity() * fade));
 		SbShapes.nine(g, EDGE, left, top, width, height, 8, 96,
 			Draw.alpha(edge(), (light ? 0.9f : 0.35f) * fade));
 		sheen(g, now, left, top, width, Draw.alpha(theme().accent2(), 0.8f * fade));
@@ -172,9 +195,9 @@ public final class Fancy {
 		boolean light = Shade.light();
 		float strength = (colour >>> 24) / 255f;
 		int tint = light
-			? Draw.alpha(Draw.mix(colour | 0xFF000000, 0xFFFFFFFF, 0.8f), (0.25f + 0.33f * strength) * fade)
-			: Draw.alpha(Draw.mix(colour | 0xFF000000, base(), 0.1f), (0.2f + 0.4f * strength) * fade);
-		rounded(g, picture(light, true), left, top, width, height, Draw.alpha(0xFFFFFFFF, 0.9f * fade), tint);
+			? Draw.alpha(Draw.mix(colour | 0xFF000000, 0xFFFFFFFF, 0.8f), (0.25f + 0.33f * strength) * opacity() * fade)
+			: Draw.alpha(Draw.mix(colour | 0xFF000000, base(), 0.1f), (0.2f + 0.4f * strength) * opacity() * fade);
+		rounded(g, picture(light, true), left, top, width, height, Draw.alpha(0xFFFFFFFF, 0.9f * opacity() * fade), tint);
 		SbShapes.nine(g, EDGE, left, top, width, height, 8, 96,
 			Draw.alpha(edge(), (light ? 0.75f : 0.18f) * fade));
 	}

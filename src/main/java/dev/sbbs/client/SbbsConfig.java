@@ -255,7 +255,7 @@ public class SbbsConfig extends Config {
 		@ConfigOption(name = "Per-player lines", desc = "Show who is covering which biome, under the squares.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean showPerPlayer = false;
+		public boolean showPerPlayer = true;
 
 		@ConfigOption(name = "Targets panel", desc = "Top-right list of what to catch in the biome you are standing in.")
 		@ConfigEditorBoolean
@@ -538,28 +538,28 @@ public class SbbsConfig extends Config {
 		// Positions are fractions of the screen, so a box stays put across resolution
 		// and GUI-scale changes. Set by dragging in the editor, not by hand.
 		@Expose
-		public float progressX = 0.004f;
+		public float progressX = 0.0021f;
 		@Expose
-		public float progressY = 0.006f;
+		public float progressY = 0.2779f;
 		@Expose
-		public float missingX = 0.78f;
+		public float missingX = 0.8655f;
 		@Expose
-		public float missingY = 0.006f;
+		public float missingY = 0.0945f;
 		@Expose
-		public float tradesX = 0.006f;
+		public float tradesX = 0f;
 		@Expose
-		public float tradesY = 0.62f;
+		public float tradesY = 0.7013f;
 
 		@Expose
-		public float profitX = 0.994f;
+		public float profitX = 0.8832f;
 		@Expose
-		public float profitY = 0.38f;
+		public float profitY = 0.5898f;
 
 		@Expose
-		public float objectiveX = 0.994f;
+		public float objectiveX = 0.8832f;
 
 		@Expose
-		public float objectiveY = 0.62f;
+		public float objectiveY = 0.7732f;
 
 		@Expose
 		public float objectiveScale = HudBox.DEFAULT_SCALE;
@@ -684,7 +684,7 @@ public class SbbsConfig extends Config {
 		@ConfigOption(name = "Accent colour", desc = "")
 		@ConfigEditorColour
 		@Expose
-		public String accent = ChromaColour.Companion.special(0, 255, 0x40, 0xE0, 0xA0);
+		public String accent = ChromaColour.Companion.special(0, 255, 255, 255, 255);
 
 	}
 
@@ -828,7 +828,7 @@ public class SbbsConfig extends Config {
 				"§7Macaw call — the pitch still varies by what happened.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean alertSound = false;
+		public boolean alertSound = true;
 
 		@ConfigOption(
 			name = "Only in that biome",
@@ -993,7 +993,7 @@ public class SbbsConfig extends Config {
 				"§7Where no fixed number spawns, the target is what your runs usually give. J skips one.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean enabled = false;
+		public boolean enabled = true;
 
 		@ConfigOption(
 			name = "Route to the objective",
@@ -1063,7 +1063,7 @@ public class SbbsConfig extends Config {
 		@Expose
 		public float opacity = 100f;
 
-		@ConfigOption(name = "Rarity colours", desc = "Tint each item by its rarity.")
+		@ConfigOption(name = "Rarity colours", desc = "A circle behind each item of the list, in the colour of its rarity. Needs the menus' \"Rarity circles\".")
 		@ConfigEditorBoolean
 		@Expose
 		public boolean rarityColours = true;
@@ -1144,32 +1144,32 @@ public class SbbsConfig extends Config {
 		@ConfigOption(name = "Custom layouts", desc = "Lay SkyBlock menus out in the mod's own way. Off, every menu below keeps the game's arrangement, whatever its switch says.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean all = true;
+		public boolean all = false;
 
 		@ConfigOption(name = "SkyBlock Menu", desc = "You and your armour on the left, the entries as named cards, your SkyBlock level and the small buttons underneath.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean skyblockMenu = true;
+		public boolean skyblockMenu = false;
 
 		@ConfigOption(name = "Your Skills", desc = "A card for each skill, with its level and how far the next one is, and each skill's page with its levels along a winding path.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean skills = true;
+		public boolean skills = false;
 
 		@ConfigOption(name = "Storage", desc = "Every ender chest page and backpack on one screen, with a search. Click a page to open it. Pages show what they held when last opened.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean storage = true;
+		public boolean storage = false;
 
 		@ConfigOption(name = "Enchantment table", desc = "Your item and its enchantments, a card for each one on offer, and a search. One click on a card is one click in the game's menu.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean enchantTable = true;
+		public boolean enchantTable = false;
 
 		@ConfigOption(name = "The Hex", desc = "Your item and its upgrades, a card with its price for each thing on offer, and a search. A purchase of a million coins or more has to be clicked twice.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean hex = true;
+		public boolean hex = false;
 	}
 
 	public static class MenusConfig {
@@ -1182,12 +1182,29 @@ public class SbbsConfig extends Config {
 		@ConfigOption(name = "Hide useless inventory", desc = "Leave your inventory out of menus where it cannot be used, such as the SkyBlock Menu, skills and collections. Backpacks, bags and shops keep it. Needs redrawn menus.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean hideInventory = true;
+		public boolean hideInventory = false;
 
 		@ConfigOption(name = "Fancy menus", desc = "Make the redrawn menus, the storage view, the enchantment table and the Hex see-through windows with a moving picture and frosted glass: gold in light, blue in dark.")
 		@ConfigEditorBoolean
 		@Expose
 		public boolean fancy = true;
+
+		@ConfigOption(name = "See-through wallpaper", desc = "With fancy menus: let the game show a little through the wallpaper.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean fancyTransparent = true;
+
+		/** How see-through the wallpaper is when "See-through wallpaper" is on, in percent. */
+		@Expose
+		public int wallpaperTransparency = 50;
+
+		/** How see-through the rarity circles are, in percent. */
+		@Expose
+		public int circleTransparency = 65;
+
+		/** A second accent colour as 0xFFRRGGBB that the first one fades into, or 0 for none. */
+		@Expose
+		public int fancyAccent2 = 0;
 
 		/** The accent of the fancy look as 0xFFRRGGBB, or 0 for the one that goes with the picture. */
 		@Expose
@@ -1195,14 +1212,15 @@ public class SbbsConfig extends Config {
 
 		/** The wallpaper of the fancy look: 0 is the stock one, 1 the red-and-black SkyBlock picture. */
 		@Expose
-		public int fancyWallpaper = 0;
+		public int fancyWallpaper = 1;
 
 		@ConfigOption(name = "Light or dark", desc = "For the redrawn menus, the storage view and the item list. Automatic is light or dark like your resource pack's chest screen.")
 		@ConfigEditorDropdown(values = {"Automatic", "Dark", "Light"})
 		@Expose
 		public int appearance = 1;
 
-		@ConfigOption(name = "Rarity colours", desc = "Tint the tile behind a SkyBlock item with the colour of its name.")
+		@ConfigOption(name = "Rarity circles", desc = "A circle behind every item whose description states a rarity, in that rarity's colour:\n" +
+			"§7in chests, the inventory, the hotbar and the item list.")
 		@ConfigEditorBoolean
 		@Expose
 		public boolean rarityColours = true;
@@ -1242,7 +1260,7 @@ public class SbbsConfig extends Config {
 				"arriving, so it is not shown if the game was started inside the Safari.")
 		@ConfigEditorBoolean
 		@Expose
-		public boolean showArmor = false;
+		public boolean showArmor = true;
 
 		@ConfigOption(
 			name = "Share armor with party",
@@ -1348,7 +1366,7 @@ public class SbbsConfig extends Config {
 
 		@ConfigOption(
 			name = "Tag other mod users",
-			desc = "Show §6[SBBS]§r after the name of anyone else running this mod.\n" +
+			desc = "Show the SBBS icon after the name of anyone else running this mod.\n" +
 				"§7Needs them to say so: on arriving in the Safari, in a party, the mod sends\n" +
 				"§7one short line to party chat. Off, it sends nothing and shows nobody.")
 		@ConfigEditorBoolean

@@ -40,13 +40,16 @@ final class Panels {
 
 	/** One item in its tinted square. */
 	static void cell(GuiGraphicsExtractor g, ItemRepo.Entry e, int x, int y, boolean over) {
-		int tint = e != null && ConfigManager.get().itemList.rarityColours ? tierColour(e.tier)
-			: Shade.theme().surface();
+		int tint = Shade.theme().surface();
 		// A tinted picture, as NotEnoughUpdates does: one shape a square however round. Drawing
 		// the corners as rows of rectangles is what made a page of hundreds lag.
 		g.blit(RenderPipelines.GUI_TEXTURED, SLOT, x + 1, y + 1, 0f, 0f, CELL - 2, CELL - 2, 72, 72, 72, 72,
 			Draw.alpha(Shade.ink(tint), Shade.light() ? over ? 0.65f : 0.34f : over ? 0.55f : 0.18f));
-		if (e != null) g.fakeItem(e.listIcon(), x + 2, y + 2);
+		if (e != null) {
+			RarityCircle.off = !ConfigManager.get().itemList.rarityColours;
+			g.fakeItem(e.listIcon(), x + 2, y + 2);
+			RarityCircle.off = false;
+		}
 	}
 
 	static int tierColour(String tier) {
