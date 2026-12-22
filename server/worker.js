@@ -49,6 +49,9 @@ const CREATOR = "c2f28a5fe8ea45f2840374606644d190";
 const CLOCK = 5 * MINUTE;
 
 const DAY = 24 * 60 * MINUTE;
+/** How often the number online is noted, and for how long: for the dashboard's average and minimum. */
+const SAMPLE = 5 * MINUTE;
+const SAMPLES_KEPT = 3 * DAY;
 /** What is said in the chat is forgotten after this, and only the latest few are kept. */
 const FORGET_CHAT = 6 * 60 * MINUTE;
 const CHAT_ROWS = 200;
@@ -169,6 +172,12 @@ export class Counter extends DurableObject {
 		this.sql.exec("CREATE TABLE IF NOT EXISTS adverts (name TEXT PRIMARY KEY, shown TEXT, open INTEGER, seen INTEGER)");
 		// One row, k = 1, once the creator has pinned or unpinned something. An empty text is "unpinned".
 		this.sql.exec("CREATE TABLE IF NOT EXISTS pin (k INTEGER PRIMARY KEY, text TEXT, time INTEGER)");
+		// Only numbers: how many were online every few minutes (kept three days), and the most there ever were at once.
+		this.sql.exec("CREATE TABLE IF NOT EXISTS online_log (at INTEGER PRIMARY KEY, n INTEGER)");
+		this.sql.exec("CREATE TABLE IF NOT EXISTS record (k INTEGER PRIMARY KEY, n INTEGER, at INTEGER)");
+		const [best] = this.rows("SELECT n, at FROM record WHERE k = 1");
+		this.peak = best?.n ?? 0;
+		this.peakAt = best?.at ?? 0;
 		/** Who asked whom to join, lately. Lost when the object sleeps, which only lets someone ask again. */
 		this.asks = new Map();
 		this.sweptAt = 0;
@@ -192,6 +201,25 @@ export class Counter extends DurableObject {
 		this.sql.exec("DELETE FROM parties WHERE seen < ?", now - FORGET_PARTY);
 		this.sql.exec("DELETE FROM adverts WHERE seen < ?", now - FORGET_ADVERT);
 		if (this.asks.size > 2000) this.asks.clear();
+		this.note(now, this.rows("SELECT COUNT(*) AS n FROM presence WHERE seen >= ?", now - FORGET_PING)[0].n);
+	}
+
+	/** Writes down how many are online now, and the all-time most at once. */
+	note(now, count) {
+		if (count > this.peak) {
+			this.peak = count;
+			this.peakAt = now;
+			this.sql.exec("INSERT OR REPLACE INTO record (k, n, at) VALUES (1, ?, ?)", count, now);
+		}
+		const slot = Math.floor(now / SAMPLE) * SAMPLE;
+		const [last] = this.rows("SELECT MAX(at) AS at FROM online_log");
+		// Nobody asks while nobody is online, so a long silence between two notes was a time with no one.
+		if (last?.at != null && slot - last.at > 2 * SAMPLE) {
+			this.sql.exec("INSERT OR REPLACE INTO online_log (at, n) VALUES (?, 0)", last.at + SAMPLE);
+			if (slot - SAMPLE > last.at + SAMPLE) this.sql.exec("INSERT OR REPLACE INTO online_log (at, n) VALUES (?, 0)", slot - SAMPLE);
+		}
+		this.sql.exec("INSERT OR REPLACE INTO online_log (at, n) VALUES (?, ?)", slot, count);
+		this.sql.exec("DELETE FROM online_log WHERE at < ?", now - SAMPLES_KEPT);
 	}
 
 	async fetch(request) {
@@ -236,7 +264,9 @@ export class Counter extends DurableObject {
 			this.sql.exec("INSERT OR REPLACE INTO presence (id, version, seen) VALUES (?, ?, ?)",
 				id, version, version ? now : now + OLD_BEAT_EXTRA);
 		}
-		return Response.json({ online: count() });
+		const online = count();
+		if (online > this.peak) this.note(now, online);
+		return Response.json({ online });
 	}
 
 	/** Only whoever holds an identifier can remove it: they are never given out. */
@@ -285,7 +315,14 @@ export class Counter extends DurableObject {
 			now - FORGET_ADVERT);
 		const tags = this.rows("SELECT names.name AS name, tags.tag AS tag FROM tags LEFT JOIN names ON names.uuid = tags.uuid");
 		const bans = this.rows("SELECT name FROM bans");
-		return Response.json({ now, online, versions, inChat, chat, parties, adverts, tags, bans });
+		const [spread] = this.rows("SELECT AVG(n) AS avg, MIN(n) AS min, COUNT(*) AS samples FROM online_log WHERE at >= ?", now - SAMPLES_KEPT);
+		const stats = {
+			peak: Math.max(this.peak, online), peakAt: this.peakAt,
+			avg3d: spread.samples ? Math.round(spread.avg * 10) / 10 : null,
+			min3d: spread.samples ? Math.min(spread.min, online) : null,
+			samples: spread.samples,
+		};
+		return Response.json({ now, online, stats, versions, inChat, chat, parties, adverts, tags, bans });
 	}
 
 	admin(session, now) {
