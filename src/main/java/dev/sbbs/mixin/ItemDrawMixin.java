@@ -19,4 +19,11 @@ public class ItemDrawMixin {
 	private void sbbs$rarity(LivingEntity entity, Level level, ItemStack stack, int x, int y, int seed, CallbackInfo ci) {
 		RarityCircle.behind((GuiGraphicsExtractor) (Object) this, stack, x, y);
 	}
+
+	/** After the item, so that the letter lies over it. */
+	@Inject(method = "item(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;III)V",
+		at = @At("TAIL"))
+	private void sbbs$letter(LivingEntity entity, Level level, ItemStack stack, int x, int y, int seed, CallbackInfo ci) {
+		RarityCircle.letter((GuiGraphicsExtractor) (Object) this, stack, x, y);
+	}
 }

@@ -103,6 +103,10 @@ public class SbbsConfig extends Config {
 	private static final int EDIT_POSITIONS = 1;
 	/** Runnable id for the "Open the chat" button in the Chat category. */
 	private static final int OPEN_CHAT = 2;
+	/** Runnable ids for the report and preset buttons in the Advanced category. */
+	private static final int COPY_REPORT = 3;
+	private static final int COPY_PRESET = 4;
+	private static final int PASTE_PRESET = 5;
 
 	@Override
 	public void executeRunnable(int runnableId) {
@@ -114,12 +118,25 @@ public class SbbsConfig extends Config {
 			ChatScreen.open();
 			return;
 		}
+		if (runnableId == COPY_REPORT) {
+			DiagnosticReport.copy();
+			return;
+		}
+		if (runnableId == COPY_PRESET) {
+			Presets.copy();
+			return;
+		}
+		if (runnableId == PASTE_PRESET) {
+			Presets.paste();
+			return;
+		}
 		super.executeRunnable(runnableId);
 	}
 
 	@Override
 	public boolean isValidRunnable(int runnableId) {
-		return runnableId == EDIT_POSITIONS || runnableId == OPEN_CHAT || super.isValidRunnable(runnableId);
+		return runnableId == EDIT_POSITIONS || runnableId == OPEN_CHAT || runnableId == COPY_REPORT
+			|| runnableId == COPY_PRESET || runnableId == PASTE_PRESET || super.isValidRunnable(runnableId);
 	}
 
 	@Expose
@@ -816,6 +833,32 @@ public class SbbsConfig extends Config {
 		@ConfigEditorBoolean
 		@Expose
 		public boolean autoUpdate = true;
+
+		@ConfigOption(
+			name = "Copy a report",
+			desc = "Put a text on the clipboard to paste when asking for help: versions, settings that differ\n" +
+				"§7from the defaults, the update log and the other mods. No account details: your\n" +
+				"§7name and your user folder are taken out.")
+		@ConfigEditorButton(runnableId = 3, buttonText = "Copy")
+		@Expose
+		public boolean copyReport = false;
+
+		@ConfigOption(
+			name = "Copy a preset code",
+			desc = "One line of text that holds the look of the mod: theme, menus, HUD layout, item list.\n" +
+				"§7Send it to someone, who pastes it with the button below. Chat, party and sharing\n" +
+				"§7settings and your own lists never travel in a code.")
+		@ConfigEditorButton(runnableId = 4, buttonText = "Copy")
+		@Expose
+		public boolean copyPreset = false;
+
+		@ConfigOption(
+			name = "Use a preset code",
+			desc = "Take the look from a code on the clipboard. Only settings of the look are read, and\n" +
+				"§7only ones that make sense; the rest of the code is ignored.")
+		@ConfigEditorButton(runnableId = 5, buttonText = "Paste")
+		@Expose
+		public boolean pastePreset = false;
 	}
 
 	public static class AlertConfig {
@@ -1024,6 +1067,11 @@ public class SbbsConfig extends Config {
 		@Expose
 		public boolean onlySkyBlock = true;
 
+		@ConfigOption(name = "Auction price check", desc = "In the auction table, say for each of your listings how far its price is from the lowest buy-it-now of the same item.\n§7Only for items the price lists know by name; pets and enchanted books are not checked.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean auctionCompare = true;
+
 		@ConfigOption(name = "Auction table", desc = "Beside Manage Auctions: what each of your listings is on sale for, the total, and the coins waiting to be collected.\n§7Only adds up what the menu already shows.")
 		@ConfigEditorBoolean
 		@Expose
@@ -1218,6 +1266,11 @@ public class SbbsConfig extends Config {
 		@ConfigEditorDropdown(values = {"Automatic", "Dark", "Light"})
 		@Expose
 		public int appearance = 1;
+
+		@ConfigOption(name = "Rarity letters", desc = "A small letter in the corner of each rarity circle (C, U, R, E, L, M, D, S, V, X), for telling rarities apart without the colour.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean rarityLetters = false;
 
 		@ConfigOption(name = "Rarity circles", desc = "A circle behind every item whose description states a rarity, in that rarity's colour:\n" +
 			"§7in chests, the inventory, the hotbar and the item list.")

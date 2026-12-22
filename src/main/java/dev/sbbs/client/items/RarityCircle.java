@@ -58,6 +58,41 @@ public final class RarityCircle {
 		return Math.round(255 * (100 - transparency) / 100f) << 24;
 	}
 
+	/** The letter for the colour-blind mode: drawn over the item, in the corner of the circle. */
+	public static void letter(GuiGraphicsExtractor g, ItemStack stack, int x, int y) {
+		var menus = ConfigManager.get().menus;
+		if (off || !menus.rarityLetters || !menus.rarityColours || stack == null || stack.isEmpty()) return;
+		int colour = colour(stack);
+		if (colour == 0) return;
+		String letter = switch (colour) {
+			case 0xFFFFFFFF -> "C";
+			case 0xFF55FF55 -> "U";
+			case 0xFF5555FF -> "R";
+			case 0xFFAA00AA -> "E";
+			case 0xFFFFAA00 -> "L";
+			case 0xFFFF55FF -> "M";
+			case 0xFF55FFFF -> "D";
+			case 0xFFFF5555 -> special(stack) ? "V" : "S";
+			default -> "X";
+		};
+		var font = net.minecraft.client.Minecraft.getInstance().font;
+		g.pose().pushMatrix();
+		g.pose().translate(x, y);
+		g.pose().scale(0.7f, 0.7f);
+		g.text(font, Component.literal(letter), 0, 0, 0xFFFFFFFF, true);
+		g.pose().popMatrix();
+	}
+
+	/** Whether the description says VERY SPECIAL rather than SPECIAL. */
+	private static boolean special(ItemStack stack) {
+		ItemLore lore = stack.get(DataComponents.LORE);
+		if (lore == null) return false;
+		for (Component line : lore.lines()) {
+			if (line.getString().replaceAll("§.", "").contains("VERY SPECIAL")) return true;
+		}
+		return false;
+	}
+
 	private static int colour(ItemStack stack) {
 		ItemLore lore = stack.get(DataComponents.LORE);
 		if (lore == null) return 0;
