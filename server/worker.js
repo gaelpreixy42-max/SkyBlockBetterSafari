@@ -52,6 +52,15 @@ const DAY = 24 * 60 * MINUTE;
 /** How often the number online is noted, and for how long: for the dashboard's average and minimum. */
 const SAMPLE = 5 * MINUTE;
 const SAMPLES_KEPT = 3 * DAY;
+/** Ceiling on the installations remembered, so made-up identifiers cannot fill the storage. */
+const MOST_UNIQUE = 500000;
+const HOUR = 60 * MINUTE;
+
+/** A short fingerprint of an installation's random number: the number itself is not kept for this. */
+async function fingerprint(id) {
+	const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("sbbs-unique:" + id));
+	return Array.from(new Uint8Array(hash).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 /** What is said in the chat is forgotten after this, and only the latest few are kept. */
 const FORGET_CHAT = 6 * 60 * MINUTE;
 const CHAT_ROWS = 200;
@@ -175,6 +184,9 @@ export class Counter extends DurableObject {
 		// Only numbers: how many were online every few minutes (kept three days), and the most there ever were at once.
 		this.sql.exec("CREATE TABLE IF NOT EXISTS online_log (at INTEGER PRIMARY KEY, n INTEGER)");
 		this.sql.exec("CREATE TABLE IF NOT EXISTS record (k INTEGER PRIMARY KEY, n INTEGER, at INTEGER)");
+		// Each installation that has been seen, as a fingerprint and when: for counting how many different ones there are.
+		this.sql.exec("CREATE TABLE IF NOT EXISTS uniques (h TEXT PRIMARY KEY, first INTEGER, last INTEGER)");
+		this.uniqueCount = this.rows("SELECT COUNT(*) AS n FROM uniques")[0].n;
 		const [best] = this.rows("SELECT n, at FROM record WHERE k = 1");
 		this.peak = best?.n ?? 0;
 		this.peakAt = best?.at ?? 0;
@@ -252,7 +264,7 @@ export class Counter extends DurableObject {
 	}
 
 	/** The body is the identifier alone (1.2.1), or it and the mod's version. */
-	ping(body, now) {
+	async ping(body, now) {
 		const said = body.startsWith("{") ? parse(body) : { id: body };
 		const id = said?.id;
 		if (!ID.test(id)) return text("Bad request", 400);
@@ -266,7 +278,20 @@ export class Counter extends DurableObject {
 		}
 		const online = count();
 		if (online > this.peak) this.note(now, online);
+		await this.remember(id, now);
 		return Response.json({ online });
+	}
+
+	/** Counts an installation once, however often it comes back. */
+	async remember(id, now) {
+		const h = await fingerprint(id);
+		const [row] = this.rows("SELECT last FROM uniques WHERE h = ?", h);
+		if (row) {
+			if (now - row.last > HOUR) this.sql.exec("UPDATE uniques SET last = ? WHERE h = ?", now, h);
+		} else if (this.uniqueCount < MOST_UNIQUE) {
+			this.sql.exec("INSERT OR IGNORE INTO uniques (h, first, last) VALUES (?, ?, ?)", h, now, now);
+			this.uniqueCount++;
+		}
 	}
 
 	/** Only whoever holds an identifier can remove it: they are never given out. */
@@ -322,7 +347,14 @@ export class Counter extends DurableObject {
 			min3d: spread.samples ? Math.min(spread.min, online) : null,
 			samples: spread.samples,
 		};
-		return Response.json({ now, online, stats, versions, inChat, chat, parties, adverts, tags, bans });
+		const [seen] = this.rows("SELECT COUNT(*) AS total, COALESCE(SUM(last >= ?), 0) AS recent, COALESCE(SUM(first >= ?), 0) AS fresh, COALESCE(MIN(first), 0) AS since FROM uniques",
+			now - SAMPLES_KEPT, now - SAMPLES_KEPT);
+		stats.unique = seen.total;
+		stats.unique3d = seen.recent;
+		stats.new3d = seen.fresh;
+		stats.uniqueSince = seen.since;
+		const history = this.rows("SELECT at, n FROM online_log WHERE at >= ? ORDER BY at", now - SAMPLES_KEPT);
+		return Response.json({ now, online, stats, history, versions, inChat, chat, parties, adverts, tags, bans });
 	}
 
 	admin(session, now) {

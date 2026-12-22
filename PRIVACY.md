@@ -16,6 +16,7 @@ The mod's own server is run by **GaelPreixy**, the creator of SBBS, at
 | When | Only on Hypixel: every two minutes, when the options screen opens, and when you leave |
 | Why | To show how many players are online with the mod, and which versions are in use |
 | Kept | Until you leave; after a crash or lost connection, about 5 minutes (11 minutes for 1.2.1) |
+| Unique count | A short fingerprint of the random number (not the number itself), with the first and last time it was seen, only to count how many different installations there are |
 | Totals | Only numbers, with no identifier: how many were online every five minutes for the last three days, and the most there ever were at once |
 | Basis | The creator's legitimate interest in knowing how the mod is used |
 
