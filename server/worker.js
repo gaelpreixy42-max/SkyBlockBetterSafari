@@ -52,6 +52,7 @@ const DAY = 24 * 60 * MINUTE;
 /** How often the number online is noted, and for how long: for the dashboard's average and minimum. */
 const SAMPLE = 5 * MINUTE;
 const SAMPLES_KEPT = 3 * DAY;
+/** The hourly totals behind the dashboard's graph are kept from the first day: a few thousand small rows a year. */
 /** Ceiling on the installations remembered, so made-up identifiers cannot fill the storage. */
 const MOST_UNIQUE = 500000;
 const HOUR = 60 * MINUTE;
@@ -183,6 +184,12 @@ export class Counter extends DurableObject {
 		this.sql.exec("CREATE TABLE IF NOT EXISTS pin (k INTEGER PRIMARY KEY, text TEXT, time INTEGER)");
 		// Only numbers: how many were online every few minutes (kept three days), and the most there ever were at once.
 		this.sql.exec("CREATE TABLE IF NOT EXISTS online_log (at INTEGER PRIMARY KEY, n INTEGER)");
+		// Per hour: the sum and number of the counts noted, and the highest. Numbers only.
+		this.sql.exec("CREATE TABLE IF NOT EXISTS online_hours (at INTEGER PRIMARY KEY, total INTEGER, notes INTEGER, top INTEGER)");
+		if (this.rows("SELECT COUNT(*) AS n FROM online_hours")[0].n === 0) {
+			// The three days already noted are carried over, so the graph does not start empty.
+			this.sql.exec("INSERT INTO online_hours SELECT at - at % 3600000, SUM(n), COUNT(*), MAX(n) FROM online_log GROUP BY at - at % 3600000");
+		}
 		this.sql.exec("CREATE TABLE IF NOT EXISTS record (k INTEGER PRIMARY KEY, n INTEGER, at INTEGER)");
 		// Each installation that has been seen, as a fingerprint and when: for counting how many different ones there are.
 		this.sql.exec("CREATE TABLE IF NOT EXISTS uniques (h TEXT PRIMARY KEY, first INTEGER, last INTEGER)");
@@ -224,14 +231,25 @@ export class Counter extends DurableObject {
 			this.sql.exec("INSERT OR REPLACE INTO record (k, n, at) VALUES (1, ?, ?)", count, now);
 		}
 		const slot = Math.floor(now / SAMPLE) * SAMPLE;
+		this.tally(slot, count);
 		const [last] = this.rows("SELECT MAX(at) AS at FROM online_log");
 		// Nobody asks while nobody is online, so a long silence between two notes was a time with no one.
 		if (last?.at != null && slot - last.at > 2 * SAMPLE) {
 			this.sql.exec("INSERT OR REPLACE INTO online_log (at, n) VALUES (?, 0)", last.at + SAMPLE);
-			if (slot - SAMPLE > last.at + SAMPLE) this.sql.exec("INSERT OR REPLACE INTO online_log (at, n) VALUES (?, 0)", slot - SAMPLE);
+			this.tally(last.at + SAMPLE, 0);
+			if (slot - SAMPLE > last.at + SAMPLE) {
+				this.sql.exec("INSERT OR REPLACE INTO online_log (at, n) VALUES (?, 0)", slot - SAMPLE);
+				this.tally(slot - SAMPLE, 0);
+			}
 		}
 		this.sql.exec("INSERT OR REPLACE INTO online_log (at, n) VALUES (?, ?)", slot, count);
 		this.sql.exec("DELETE FROM online_log WHERE at < ?", now - SAMPLES_KEPT);
+	}
+
+	tally(at, count) {
+		this.sql.exec("INSERT INTO online_hours (at, total, notes, top) VALUES (?, ?, 1, ?) "
+			+ "ON CONFLICT(at) DO UPDATE SET total = total + ?, notes = notes + 1, top = MAX(top, ?)",
+			at - at % HOUR, count, count, count, count);
 	}
 
 	async fetch(request) {
@@ -353,7 +371,9 @@ export class Counter extends DurableObject {
 		stats.unique3d = seen.recent;
 		stats.new3d = seen.fresh;
 		stats.uniqueSince = seen.since;
-		const history = this.rows("SELECT at, n FROM online_log WHERE at >= ? ORDER BY at", now - SAMPLES_KEPT);
+		// One point per day: the most online at once, and the average.
+		const history = this.rows("SELECT at - at % ? AS at, MAX(top) AS peak, ROUND(1.0 * SUM(total) / SUM(notes), 1) AS avg "
+			+ "FROM online_hours GROUP BY at - at % ? ORDER BY at", DAY, DAY);
 		return Response.json({ now, online, stats, history, versions, inChat, chat, parties, adverts, tags, bans });
 	}
 
