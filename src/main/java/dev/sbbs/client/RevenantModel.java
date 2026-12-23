@@ -20,13 +20,16 @@ import org.joml.Matrix4f;
 
 /**
  * The Revenant Horror's own looks, one a tier, on the zombie's shape: bone breaking out of it,
- * more at each tier, then chains, skulls, and for the Atoned Horror horns and fire. Made for SBBS.
+ * more at each tier, then chains, skulls, and for the Atoned Horror horns, fire, a bomb on its back
+ * and a blast every few seconds. Made for SBBS.
  */
 public class RevenantModel extends RenderLayer<ZombieRenderState, ZombieModel<ZombieRenderState>> {
 
 	public static final int TIERS = 5;
 	private static final int FULL = 0xF000F0;
 	private static final float TURN = (float) (Math.PI * 2);
+	/** Ticks from one blast to the next. */
+	private static final float BLAST = 70;
 
 	private record Skin(RenderType eyes, RenderType solid, RenderType glow) {
 	}
@@ -52,6 +55,7 @@ public class RevenantModel extends RenderLayer<ZombieRenderState, ZombieModel<Zo
 		box(top, "skull", 0, -2.5f, -2.5f, -2.5f, 5, 5, 5);
 		box(top, "socket", 16, -0.6f, -0.6f, -0.3f, 1.2f, 1.2f, 0.6f);
 		box(top, "link", 16, -1, -0.4f, -0.4f, 2, 0.8f, 0.8f);
+		box(top, "bomb", 16, -3, -3, -3, 6, 6, 6);
 		box(top, "stone", 16, -4, -10, -0.8f, 8, 10, 1.6f);
 		box(top, "stone_top", 16, -3, -12, -0.8f, 6, 2, 1.6f);
 		box(top, "bar", 16, -0.5f, -8, -0.3f, 1, 8, 0.6f);
@@ -203,6 +207,7 @@ public class RevenantModel extends RenderLayer<ZombieRenderState, ZombieModel<Zo
 		}
 		// The Atoned Horror trails fire.
 		if (tier == 5) {
+			blast(draw, age);
 			for (int i = 0; i < 9; i++) {
 				float up = (age * 0.05f + i * 0.137f) % 1;
 				draw.glow("flame", (i - 4) * 1.6f, 10 - up * 16, 3.5f + (i % 3), (1 - up) * 1.1f,
@@ -218,6 +223,34 @@ public class RevenantModel extends RenderLayer<ZombieRenderState, ZombieModel<Zo
 			}
 		}
 		pose.popPose();
+	}
+
+	/**
+	 * The fifth tier's taste for explosions: a bomb on its back whose fuse flickers faster and
+	 * faster, then a ring of fire thrown outwards. Its own clock, not the boss's attacks.
+	 */
+	private void blast(Draw draw, float age) {
+		float cycle = (age % BLAST) / BLAST;
+		float charge = Math.min(1, cycle / 0.75f);
+		float swell = 1 + charge * charge * 0.35f;
+		draw.solid("bomb", 0, 5, 6, swell, new Matrix4f().rotationZ(TURN / 8));
+		draw.solid("spike", 1.5f, 2, 6, 0.6f, new Matrix4f().rotationZ(0.6f));
+		float flicker = 1 + (float) Math.sin(charge * charge * 90) * 0.4f;
+		draw.glow("core", 3.8f, -1.5f, 6, 0.45f * flicker * swell, new Matrix4f().rotationY(age * 0.3f));
+		if (cycle < 0.75f) return;
+		float out = (cycle - 0.75f) / 0.25f;
+		float reach = 4 + (1 - (1 - out) * (1 - out)) * 24;
+		for (int i = 0; i < 18; i++) {
+			float a = i * TURN / 18;
+			draw.glow("flame", (float) Math.cos(a) * reach, 20, (float) Math.sin(a) * reach, 2.2f * (1 - out),
+				new Matrix4f().rotationY(-a));
+		}
+		for (int i = 0; i < 12; i++) {
+			float a = i * 2.4f;
+			float up = (i % 3 - 1) * 0.5f;
+			draw.glow("core", (float) Math.cos(a) * reach * 0.8f, 6 - up * reach, (float) Math.sin(a) * reach * 0.8f,
+				0.9f * (1 - out), new Matrix4f().rotationY(out * 4 + i));
+		}
 	}
 
 	private record Draw(PoseStack pose, SubmitNodeCollector nodes, ModelPart root, Skin skin, int light) {

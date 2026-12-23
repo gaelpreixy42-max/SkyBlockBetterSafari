@@ -47,6 +47,12 @@ public final class VoidlingAura {
 		java.util.regex.Pattern.compile("Tarantula Broodfather (IV|V|III|II|I)\\b");
 	private static final java.util.regex.Pattern DEMONLORD =
 		java.util.regex.Pattern.compile("Inferno Demonlord (IV|III|II|I)\\b");
+	private static final java.util.regex.Pattern SVEN =
+		java.util.regex.Pattern.compile("Sven Packmaster (IV|V|III|II|I)\\b");
+	/** What the Sven Packmaster's fifth tier is called. */
+	private static final String SOUL = "Packmaster Soul";
+	private static final java.util.regex.Pattern BLOODFIEND =
+		java.util.regex.Pattern.compile("Bloodfiend (IV|V|III|II|I)\\b");
 	private static final double RANGE = 32;
 	/** Further than the aura: the model is only the mob's own look. */
 	private static final double FIND_RANGE = 64;
@@ -83,7 +89,8 @@ public final class VoidlingAura {
 		if (client.player == null || level == null || !(ConfigManager.get().mobs.voidlingAura || ConfigManager.get().mobs.voidlingModel
 			|| ConfigManager.get().mobs.fanaticModel || ConfigManager.get().mobs.seraphModels
 			|| ConfigManager.get().mobs.revenantModels || ConfigManager.get().mobs.tarantulaModels
-			|| ConfigManager.get().mobs.demonlordModels)
+			|| ConfigManager.get().mobs.demonlordModels || ConfigManager.get().mobs.svenModels
+			|| ConfigManager.get().mobs.bloodfiendModels || ConfigManager.get().mobs.ghoulModels)
 			|| !SafariLocation.inSkyBlock()) {
 			mobs.clear();
 			return;
@@ -96,7 +103,7 @@ public final class VoidlingAura {
 			String plain = name.getString().replaceAll("§.", "");
 			int kind = kindOf(plain);
 			if (kind == VoidlingFlag.NONE) continue;
-			LivingEntity under = under(stand);
+			LivingEntity under = under(stand, kind >= VoidlingFlag.BLOODFIEND && kind < VoidlingFlag.GHOUL);
 			if (under != null) mobs.computeIfAbsent(under, m -> new Seen()).kind = kind;
 		}
 		long now = System.currentTimeMillis();
@@ -120,6 +127,13 @@ public final class VoidlingAura {
 		if (name.contains(ATONED)) return VoidlingFlag.REVENANT + 4;
 		// Other names the fifth tier goes by, one for each half of its fight.
 		if (name.contains("Primordial Broodfather") || name.contains("Conjoined Brood")) return VoidlingFlag.TARANTULA + 4;
+		if (name.contains(SOUL)) return VoidlingFlag.SVEN + 4;
+		var sven = SVEN.matcher(name);
+		if (sven.find()) return VoidlingFlag.SVEN + numbers.indexOf(sven.group(1));
+		if (name.contains("Crypt Ghoul")) return VoidlingFlag.GHOUL;
+		if (name.contains("Golden Ghoul")) return VoidlingFlag.GHOUL + 1;
+		var bloodfiend = BLOODFIEND.matcher(name);
+		if (bloodfiend.find()) return VoidlingFlag.BLOODFIEND + numbers.indexOf(bloodfiend.group(1));
 		var demonlord = DEMONLORD.matcher(name);
 		if (demonlord.find()) return VoidlingFlag.DEMONLORD + numbers.indexOf(demonlord.group(1));
 		var tarantula = TARANTULA.matcher(name);
@@ -128,11 +142,12 @@ public final class VoidlingAura {
 		return revenant.find() ? VoidlingFlag.REVENANT + numbers.indexOf(revenant.group(1)) : VoidlingFlag.NONE;
 	}
 
-	private static LivingEntity under(ArmorStand stand) {
+	private static LivingEntity under(ArmorStand stand, boolean character) {
 		LivingEntity best = null;
 		double closest = 1.5 * 1.5;
 		for (Entity entity : level.entitiesForRendering()) {
-			if (!(entity instanceof LivingEntity mob) || mob instanceof ArmorStand || mob instanceof Player || !mob.isAlive()) continue;
+			if (!(entity instanceof LivingEntity mob) || mob instanceof ArmorStand || !mob.isAlive()) continue;
+			if (character ? !isBloodfiend(mob) : mob instanceof Player) continue;
 			double x = mob.getX() - stand.getX();
 			double z = mob.getZ() - stand.getZ();
 			double up = stand.getY() - mob.getY();
@@ -141,6 +156,15 @@ public final class VoidlingAura {
 			best = mob;
 		}
 		return best;
+	}
+
+	/**
+	 * The Bloodfiend is a character the server makes look like a player, named with a space after
+	 * it, which no real player's name can have. The test world stands a mannequin in for it.
+	 */
+	private static boolean isBloodfiend(LivingEntity mob) {
+		return mob instanceof net.minecraft.world.entity.decoration.Mannequin
+			|| mob instanceof Player player && player.getGameProfile().name().startsWith("Bloodfiend ");
 	}
 
 	/** Whether this mob has the aura's own death. */
@@ -158,7 +182,10 @@ public final class VoidlingAura {
 		boolean wanted = switch (seen.kind) {
 			case VoidlingFlag.EXTREMIST -> settings.voidlingModel;
 			case VoidlingFlag.FANATIC -> settings.fanaticModel;
-			default -> seen.kind >= VoidlingFlag.DEMONLORD ? settings.demonlordModels
+			default -> seen.kind >= VoidlingFlag.GHOUL ? settings.ghoulModels
+				: seen.kind >= VoidlingFlag.BLOODFIEND ? settings.bloodfiendModels
+				: seen.kind >= VoidlingFlag.SVEN ? settings.svenModels
+				: seen.kind >= VoidlingFlag.DEMONLORD ? settings.demonlordModels
 				: seen.kind >= VoidlingFlag.TARANTULA ? settings.tarantulaModels
 				: seen.kind >= VoidlingFlag.REVENANT ? settings.revenantModels : settings.seraphModels;
 		};

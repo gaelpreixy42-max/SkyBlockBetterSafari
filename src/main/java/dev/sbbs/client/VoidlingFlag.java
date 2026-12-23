@@ -14,6 +14,12 @@ public interface VoidlingFlag {
 	int TARANTULA = 12;
 	/** Inferno Demonlord I; then II to IV. */
 	int DEMONLORD = 17;
+	/** Sven Packmaster I; then II to IV and the Packmaster Soul, its fifth. */
+	int SVEN = 21;
+	/** Riftstalker Bloodfiend I; then II to V. */
+	int BLOODFIEND = 26;
+	/** The Crypt Ghoul; the Golden Ghoul is the number after it. */
+	int GHOUL = 31;
 
 	int sbbs$voidling();
 

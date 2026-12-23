@@ -1,5 +1,6 @@
 package dev.sbbs.mixin;
 
+import dev.sbbs.client.GhoulModel;
 import dev.sbbs.client.RevenantModel;
 import dev.sbbs.client.VoidlingFlag;
 import net.minecraft.client.renderer.entity.AbstractZombieRenderer;
@@ -10,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** The Revenant Horror's skin, in place of the zombie's. */
+/** The Revenant Horror's or a ghoul's skin, in place of the zombie's. */
 @Mixin(AbstractZombieRenderer.class)
 public class RevenantSkinMixin {
 
@@ -20,5 +21,7 @@ public class RevenantSkinMixin {
 		if (!(state instanceof VoidlingFlag flag)) return;
 		int tier = flag.sbbs$voidling() - VoidlingFlag.REVENANT + 1;
 		if (tier >= 1 && tier <= RevenantModel.TIERS) ci.setReturnValue(RevenantModel.skin(tier));
+		int ghoul = flag.sbbs$voidling() - VoidlingFlag.GHOUL + 1;
+		if (ghoul >= 1 && ghoul <= GhoulModel.KINDS) ci.setReturnValue(GhoulModel.skin(ghoul));
 	}
 }

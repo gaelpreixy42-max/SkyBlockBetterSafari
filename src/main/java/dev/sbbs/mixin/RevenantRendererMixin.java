@@ -1,5 +1,6 @@
 package dev.sbbs.mixin;
 
+import dev.sbbs.client.GhoulModel;
 import dev.sbbs.client.RevenantModel;
 import net.minecraft.client.model.monster.zombie.ZombieModel;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -10,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Gives the Revenant Horror its extra pieces; other zombies are left alone. */
+/** Gives the Revenant Horror and the ghouls their extra pieces; other zombies are left alone. */
 @Mixin(ZombieRenderer.class)
 public class RevenantRendererMixin {
 
@@ -20,6 +21,8 @@ public class RevenantRendererMixin {
 		at = @At("TAIL"))
 	private void sbbs$layer(CallbackInfo ci) {
 		((LayerAdderAccessor) this).sbbs$addLayer(new RevenantModel(
+			(RenderLayerParent<ZombieRenderState, ZombieModel<ZombieRenderState>>) (Object) this));
+		((LayerAdderAccessor) this).sbbs$addLayer(new GhoulModel(
 			(RenderLayerParent<ZombieRenderState, ZombieModel<ZombieRenderState>>) (Object) this));
 	}
 }

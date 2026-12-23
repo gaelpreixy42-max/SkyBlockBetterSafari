@@ -20,7 +20,7 @@ import org.joml.Matrix4f;
 
 /**
  * The Inferno Demonlord's own looks, one a tier, on the blaze's shape: horns and a burning
- * heart, then a spine and ribs under the head, wings of blades, and for the fourth a ring of
+ * heart, then a spine under the head, wings of blades, and for the fourth three circling
  * daggers. Made for SBBS.
  */
 public class DemonlordModel extends RenderLayer<LivingEntityRenderState, BlazeModel> {
@@ -95,8 +95,8 @@ public class DemonlordModel extends RenderLayer<LivingEntityRenderState, BlazeMo
 		if (tier >= 3) wings(pose, draw, tier, age);
 		if (tier == 4) daggers(pose, draw, age);
 
-		// Embers rising around it.
-		for (int i = 0; i < 6 + tier * 4; i++) {
+		// A few embers rising around it.
+		for (int i = 0; i < 4 + tier; i++) {
 			float up = (age * (0.012f + (i % 3) * 0.004f) + i * 0.173f) % 1;
 			float a = i * 2.4f + age * 0.02f;
 			float r = 6 + (i % 5) * 1.6f;
@@ -118,7 +118,7 @@ public class DemonlordModel extends RenderLayer<LivingEntityRenderState, BlazeMo
 		}
 		if (tier >= 2) {
 			// A crown of fire.
-			int flames = tier == 4 ? 10 : 6;
+			int flames = tier == 4 ? 5 : 4;
 			for (int i = 0; i < flames; i++) {
 				float a = age * 0.04f + i * TURN / flames;
 				draw.glow("flame", (float) Math.cos(a) * 3.4f, -5, (float) Math.sin(a) * 3.4f,
@@ -133,21 +133,14 @@ public class DemonlordModel extends RenderLayer<LivingEntityRenderState, BlazeMo
 			new Matrix4f().rotationY(age * 0.08f).rotateZ(TURN / 8));
 		for (int side = -1; side <= 1; side += 2) {
 			draw.solid("plate", side * 6, 5, 0, 0.7f + tier * 0.08f, new Matrix4f().rotationZ(side * 0.35f));
-			for (int i = 0; i < tier - 1; i++) {
-				draw.solid("tip", side * (6.5f + i * 1.5f), 4.2f, 0, 1.1f - i * 0.2f,
-					new Matrix4f().rotationZ(side * (0.5f + i * 0.35f)));
+			if (tier >= 2) {
+				draw.solid("tip", side * 6.5f, 4.2f, 0, 1.2f, new Matrix4f().rotationZ(side * 0.6f));
 			}
 		}
 		if (tier >= 2) {
 			for (int i = 0; i < 5; i++) {
 				float sway = (float) Math.sin(age * 0.08f + i * 0.7f) * i * 0.25f;
 				draw.solid("vertebra", sway, 6 + i * 2.6f, 2.6f, 1 - i * 0.12f, new Matrix4f());
-			}
-			for (int side = -1; side <= 1; side += 2) {
-				for (int i = 0; i < 3; i++) {
-					Matrix4f turn = new Matrix4f().rotationY(side > 0 ? 0.6f : TURN / 2 - 0.6f).rotateZ(0.2f);
-					draw.solid("rib", side * 0.8f, 6.8f + i * 2.4f, 2.2f, 0.9f - i * 0.1f, turn);
-				}
 			}
 		}
 	}
@@ -160,11 +153,11 @@ public class DemonlordModel extends RenderLayer<LivingEntityRenderState, BlazeMo
 			pose.translate(side * 3 / 16f, 5 / 16f, 4 / 16f);
 			pose.mulPose(new Matrix4f().rotationY((side > 0 ? 0 : TURN / 2) - side * 0.3f).rotateZ(-0.45f - beat));
 			draw.solid("bone", 0, 0, 0, tier == 4 ? 1.5f : 1.15f, new Matrix4f());
-			int blades = tier == 4 ? 5 : 4;
-			for (int i = 0; i < blades; i++) {
-				float x = 3 + i * (tier == 4 ? 3.6f : 3.2f);
-				float length = (tier == 4 ? 1.25f : 1) * (1 - Math.abs(i - 2) * 0.13f);
-				Matrix4f hang = new Matrix4f().rotationZ(-0.35f - i * 0.08f);
+			// Three wide-spaced blades, so each one reads on its own.
+			for (int i = 0; i < 3; i++) {
+				float x = 3.5f + i * (tier == 4 ? 5.5f : 4.5f);
+				float length = (tier == 4 ? 1.3f : 1) * (1 - Math.abs(i - 1) * 0.18f);
+				Matrix4f hang = new Matrix4f().rotationZ(-0.35f - i * 0.12f);
 				draw.solid("blade", x, 0.5f, 0, length, hang);
 				draw.glow("edge", x, 3 * length, 0.3f, length * 1.35f, hang);
 			}
@@ -173,8 +166,8 @@ public class DemonlordModel extends RenderLayer<LivingEntityRenderState, BlazeMo
 	}
 
 	private void daggers(PoseStack pose, Draw draw, float age) {
-		for (int i = 0; i < 4; i++) {
-			float a = -age * 0.06f + i * TURN / 4;
+		for (int i = 0; i < 3; i++) {
+			float a = -age * 0.06f + i * TURN / 3;
 			float x = (float) Math.cos(a) * 17;
 			float z = (float) Math.sin(a) * 17;
 			float y = 3 + (float) Math.sin(age * 0.09f + i * 1.6f) * 2.5f;
@@ -182,12 +175,6 @@ public class DemonlordModel extends RenderLayer<LivingEntityRenderState, BlazeMo
 			draw.solid("blade", x, y, z, 0.85f, facing);
 			draw.glow("edge", x, y + 1, z, 1.1f, facing);
 			draw.solid("hilt", x, y, z, 1.2f, new Matrix4f().rotationY(-a + TURN / 4));
-			draw.solid("tip", x, y, z, 0.8f, facing);
-		}
-		for (int i = 0; i < 16; i++) {
-			float a = age * 0.05f + i * TURN / 16;
-			draw.glow("ember", (float) Math.cos(a) * 11, 21, (float) Math.sin(a) * 11, 2,
-				new Matrix4f().rotationY(-a));
 		}
 	}
 

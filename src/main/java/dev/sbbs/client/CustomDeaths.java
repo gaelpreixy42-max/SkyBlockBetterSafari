@@ -25,7 +25,11 @@ final class CustomDeaths {
 		SERAPH(1800),
 		REVENANT(1900),
 		TARANTULA(1800),
-		DEMONLORD(1900);
+		DEMONLORD(1900),
+		SVEN(1900),
+		BLOODFIEND(1900),
+		/** Short: ghouls die by the dozen. */
+		GHOUL(900);
 
 		final long millis;
 
@@ -53,6 +57,9 @@ final class CustomDeaths {
 			case REVENANT -> grave(feet, tier, t, seed);
 			case TARANTULA -> web(feet, tier, t, seed);
 			case DEMONLORD -> hellgate(feet, tier, t, seed);
+			case SVEN -> howl(feet, tier, t, seed);
+			case BLOODFIEND -> bats(feet, tier, t, seed);
+			case GHOUL -> ghoul(feet, tier, t, seed);
 			case BASIC -> {
 			}
 		}
@@ -388,6 +395,120 @@ final class CustomDeaths {
 			double out = easeOut((t - 0.55) / 0.45);
 			sphere(feet.add(0, 1.2, 0), 0.3 + out * 5, t * 4, argb(1 - out, colour), (float) (1 + 6 * (1 - out)));
 			circle(feet, out * 7, 0.1, argb(1 - out, 0xEAFFFF), (float) (1 + 8 * (1 - out)));
+		}
+	}
+
+	/** The Sven Packmaster: claws rake it, it howls in rings under a rising moon, and its pack flees. */
+	private static void howl(Vec3 feet, int tier, double t, int seed) {
+		int[] colours = {0xFF3B3B, 0xFFA81E, 0x3FB8FF, 0xFF1E32, 0x8A5CFF};
+		int colour = colours[Math.max(1, Math.min(5, tier)) - 1];
+		double fade = t < 0.7 ? 1 : (1 - t) / 0.3;
+		// Three rakes of claws across the body, one after the other in the first moments.
+		if (t < 0.45) {
+			double done = Math.min(1, t / 0.25);
+			for (int k = -1; k <= 1; k++) {
+				Vec3 from = feet.add(-0.9 + k * 0.35, 1.7, k * 0.1);
+				Vec3 to = feet.add(0.5 + k * 0.35, 0.1, k * 0.1);
+				Gizmos.line(from, from.lerp(to, done), argb(1 - t / 0.45, mix(colour, 0xFFFFFF, 0.4)), 6f);
+			}
+		}
+		// The howl: rings leaving it upwards, each wider than the last.
+		for (int i = 0; i < 3 + tier / 2; i++) {
+			double s = (t - 0.1 - i * 0.1) / 0.5;
+			if (s <= 0 || s >= 1) continue;
+			circle(feet, 0.3 + easeOut(s) * (1.2 + tier * 0.3), 0.8 + s * (2 + i * 0.3), argb(1 - s, colour),
+				(float) (1 + 5 * (1 - s)));
+		}
+		// The moon rises over it.
+		double rise = easeOut(t * 1.5);
+		double size = 0.5 + tier * 0.08;
+		Vec3 last = null;
+		for (int i = 0; i <= 20; i++) {
+			double a = TURN * (0.08 + i * 0.021);
+			Vec3 at = feet.add(Math.cos(a) * size, 1.2 + rise * 2.2 + Math.sin(a) * size, 0);
+			if (last != null) Gizmos.line(last, at, argb(fade, mix(colour, 0xFFFFFF, 0.6)), (float) (2 + 7 * Math.sin(i * Math.PI / 20)));
+			last = at;
+		}
+		// Its pack scatters, two eyes and a streak each.
+		for (int i = 0; i < 3 + tier; i++) {
+			double a = i * 2.4 + seed;
+			double far = easeOut(t) * (2.5 + Math.abs(noise(i, seed, 1)) * 2.5);
+			double y = 0.35 + Math.abs(Math.sin(t * 12 + i)) * 0.3;
+			Gizmos.line(around(feet, a, far * 0.7, y), around(feet, a, far, y), argb((1 - t) * 0.7, colour), 4f);
+			Gizmos.line(around(feet, a - 0.07, far + 0.05, y + 0.08), around(feet, a + 0.07, far + 0.05, y + 0.08),
+				argb(1 - t, 0xFFFFFF), 3f);
+		}
+		if (tier >= 5 && t > 0.55) {
+			double out = easeOut((t - 0.55) / 0.45);
+			sphere(feet.add(0, 0.8, 0), 0.3 + out * 4.5, t * 4, argb(1 - out, colour), (float) (1 + 6 * (1 - out)));
+			circle(feet, out * 6.5, 0.1, argb(1 - out, 0x7CFFF0), (float) (1 + 8 * (1 - out)));
+		}
+	}
+
+	/** The Bloodfiend: it bursts into bats over a spreading pool, and its blood rains back. */
+	private static void bats(Vec3 feet, int tier, double t, int seed) {
+		int[] colours = {0xFF2A3A, 0xFF1E32, 0xFF2A6A, 0xFF1010, 0xFF0A28};
+		int colour = colours[Math.max(1, Math.min(5, tier)) - 1];
+		double fade = t < 0.7 ? 1 : (1 - t) / 0.3;
+		double open = easeOut(t * 2);
+		circle(feet, (0.8 + tier * 0.25) * open, 0.05, argb(fade, colour), 5f);
+		circle(feet, (0.5 + tier * 0.15) * open, 0.06, argb(fade, 0x7A0010), 3f);
+		for (int i = 0; i < 6 + tier * 3; i++) {
+			double a = i * 2.4 + seed;
+			double far = easeOut(t) * (1.5 + Math.abs(noise(i, seed, 1)) * 3);
+			Vec3 body = around(feet, a + t * 2, far, 1 + t * (2 + Math.abs(noise(i, seed, 2)) * 3));
+			double flap = Math.sin(t * 40 + i) * 0.14;
+			for (int side = -1; side <= 1; side += 2) {
+				Vec3 elbow = around(body, a + t * 2 + side * TURN / 4, 0.18, 0.08 + flap);
+				Vec3 tip = around(body, a + t * 2 + side * TURN / 4, 0.38, -0.02 - flap);
+				Gizmos.line(body, elbow, argb(fade, 0x2A0508), 6f);
+				Gizmos.line(elbow, tip, argb(fade, 0x2A0508), 4f);
+				Gizmos.line(body, elbow, argb(fade * 0.8, colour), 2f);
+			}
+		}
+		// Drops thrown up that fall back.
+		for (int i = 0; i < 14; i++) {
+			double a = i * TURN / 14 + seed;
+			double far = easeOut(t) * 1.8;
+			double y = Math.max(0.05, 1.2 + t * 5 * (0.5 + Math.abs(noise(i, seed, 3)) * 0.5) - t * t * 7);
+			Vec3 at = around(feet, a, far, y);
+			Gizmos.line(at, at.add(0, 0.16, 0), argb(1 - t * t, colour), 5f);
+		}
+		if (tier >= 5 && t > 0.55) {
+			double out = easeOut((t - 0.55) / 0.45);
+			sphere(feet.add(0, 1, 0), 0.3 + out * 4.5, t * 4, argb(1 - out, colour), (float) (1 + 6 * (1 - out)));
+			circle(feet, out * 6.5, 0.1, argb(1 - out, 0xFFD0C8), (float) (1 + 8 * (1 - out)));
+		}
+	}
+
+	/** A ghoul: the crypt's gives up its soul over falling bones, the golden one bursts into coins. */
+	private static void ghoul(Vec3 feet, int kind, double t, int seed) {
+		boolean golden = kind == 2;
+		int colour = golden ? 0xFFC81E : 0x30E8D0;
+		double fade = 1 - t;
+		circle(feet, 0.3 + easeOut(t) * 1.1, 0.05, argb(fade, colour), (float) (1 + 4 * fade));
+		for (int i = 0; i < 9; i++) {
+			double a = i * TURN / 9 + seed;
+			double far = easeOut(t) * (0.6 + Math.abs(noise(i, seed, 1)) * 1.1);
+			double y = Math.max(0.08, 1.1 + t * 3.5 * (0.4 + Math.abs(noise(i, seed, 2)) * 0.6) - t * t * 4.5);
+			Vec3 at = around(feet, a, far, y);
+			if (golden) {
+				diamond(at, t * 16 + i, 0.14, colour, fade);
+			} else {
+				double spin = t * 12 + i;
+				Vec3 half = new Vec3(Math.cos(spin) * 0.16, Math.sin(spin) * 0.16, 0);
+				Gizmos.line(at.subtract(half), at.add(half), argb(fade, 0xD8D2BC), 4f);
+			}
+		}
+		if (!golden) {
+			Vec3 last = null;
+			for (int i = 0; i <= 12; i++) {
+				double s = easeOut(t) - i * 0.05;
+				if (s < 0) break;
+				Vec3 at = around(feet, s * 8 + seed, 0.3 * (1 - s) + 0.05, 0.8 + s * 2.4);
+				if (last != null) Gizmos.line(last, at, argb(fade * (1 - i / 13.0), colour), 4f);
+				last = at;
+			}
 		}
 	}
 

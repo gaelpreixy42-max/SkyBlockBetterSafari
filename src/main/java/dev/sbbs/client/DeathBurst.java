@@ -60,7 +60,9 @@ public final class DeathBurst {
 		}
 		if (client.player == null || level == null || !ConfigManager.get().mobs.deathBurst || !SafariLocation.inSkyBlock()) return;
 		for (Entity entity : level.entitiesForRendering()) {
-			if (!(entity instanceof LivingEntity mob) || mob instanceof Player || mob instanceof ArmorStand
+			if (!(entity instanceof LivingEntity mob) || mob instanceof ArmorStand
+				// Of the players, only the Bloodfiend, which the server dresses up as one.
+				|| mob instanceof Player && VoidlingAura.modelOf(mob) < VoidlingFlag.BLOODFIEND
 				|| !mob.isDeadOrDying() || !done.add(mob)) continue;
 			// The Extremist's aura has its death already.
 			if (VoidlingAura.owns(mob) || mob.isInvisible()) continue;
@@ -76,6 +78,15 @@ public final class DeathBurst {
 				style = CustomDeaths.Style.EXTREMIST;
 			} else if (model == VoidlingFlag.FANATIC) {
 				style = CustomDeaths.Style.FANATIC;
+			} else if (model >= VoidlingFlag.GHOUL) {
+				style = CustomDeaths.Style.GHOUL;
+				tier = model - VoidlingFlag.GHOUL + 1;
+			} else if (model >= VoidlingFlag.BLOODFIEND) {
+				style = CustomDeaths.Style.BLOODFIEND;
+				tier = model - VoidlingFlag.BLOODFIEND + 1;
+			} else if (model >= VoidlingFlag.SVEN) {
+				style = CustomDeaths.Style.SVEN;
+				tier = model - VoidlingFlag.SVEN + 1;
 			} else if (model >= VoidlingFlag.DEMONLORD) {
 				style = CustomDeaths.Style.DEMONLORD;
 				tier = model - VoidlingFlag.DEMONLORD + 1;

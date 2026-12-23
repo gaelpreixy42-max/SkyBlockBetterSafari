@@ -910,6 +910,21 @@ public class SbbsConfig extends Config {
 		@Expose
 		public boolean demonlordModels = true;
 
+		@ConfigOption(name = "Sven Packmaster models", desc = "Their own looks for Sven Packmaster I to V: fangs, hackles, a spiked collar, a moon, claws, and the spirits of the pack for the Packmaster Soul.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean svenModels = true;
+
+		@ConfigOption(name = "Riftstalker Bloodfiend models", desc = "Their own looks for Riftstalker Bloodfiend I to V: a vampire's collar and cape, drops of blood, bat wings, horns, and a blood halo and bats for tier V.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean bloodfiendModels = true;
+
+		@ConfigOption(name = "Ghoul models", desc = "Their own looks for Crypt Ghouls (a candle, bound bones, loose wrappings) and Golden Ghouls (a broken crown, a hoard and coins).")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean ghoulModels = true;
+
 		@ConfigOption(name = "Wither lord models", desc = "Their own looks for Maxor, Storm, Goldor and Necron in the Catacombs: energy crystals, lightning, gold plate and swords, horns, cloak and skulls.")
 		@ConfigEditorBoolean
 		@Expose
