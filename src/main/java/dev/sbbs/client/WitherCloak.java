@@ -87,7 +87,7 @@ public final class WitherCloak {
 		long now = System.currentTimeMillis();
 		if (since != 0 && now - since >= LASTS_MILLIS + GRACE_MILLIS) end(now);
 		if (broke != 0 && now - broke >= BREAK_MILLIS) broke = 0;
-		if ((since == 0 && broke == 0) || Mc.hudHidden()) return;
+		if ((since == 0 && broke == 0)) return;
 
 		var menus = ConfigManager.get().menus;
 		int first = menus.fancyAccent == 0 ? 0xFF3B4E : menus.fancyAccent & 0xFFFFFF;

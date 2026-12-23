@@ -99,7 +99,7 @@ public final class DeathBurst {
 	}
 
 	private static void render(LevelRenderContext context) {
-		if (bursts.isEmpty() || Mc.hudHidden()) return;
+		if (bursts.isEmpty()) return;
 		var menus = ConfigManager.get().menus;
 		int first = menus.fancyAccent == 0 ? 0xFF3B4E : menus.fancyAccent & 0xFFFFFF;
 		int second = menus.fancyAccent2 == 0 ? 0xFFFFFF : menus.fancyAccent2 & 0xFFFFFF;

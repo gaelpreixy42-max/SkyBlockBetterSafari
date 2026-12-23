@@ -170,7 +170,7 @@ public final class VoidlingAura {
 	}
 
 	private static void render(LevelRenderContext context) {
-		if (mobs.isEmpty() || Mc.hudHidden() || !ConfigManager.get().mobs.voidlingAura) return;
+		if (mobs.isEmpty() || !ConfigManager.get().mobs.voidlingAura) return;
 		Minecraft client = Minecraft.getInstance();
 		float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		long now = System.currentTimeMillis();
