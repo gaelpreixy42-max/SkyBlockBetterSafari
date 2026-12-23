@@ -96,6 +96,8 @@ public class SBBS implements ClientModInitializer {
 
 				// Before the filter below: it listens to what players say.
 				PartyFinder.onChatMessage(line);
+				dev.sbbs.client.WitherCloak.onChatMessage(line);
+				dev.sbbs.client.WitherLords.onChatMessage(line);
 
 				// Anything a player can type, a player can quote. Only the shared-trade
 				// reader wants what people say — it is looking for this mod's own
@@ -125,6 +127,9 @@ public class SBBS implements ClientModInitializer {
 		ClientTickEvents.START_CLIENT_TICK.register(client -> ArmorCosmetic.release());
 
 		dev.sbbs.client.SmoothTeleport.register();
+		dev.sbbs.client.WitherCloak.register();
+		dev.sbbs.client.VoidlingAura.register();
+		dev.sbbs.client.DeathBurst.register();
 		dev.sbbs.client.items.ItemListOverlay.register();
 		dev.sbbs.client.items.StorageView.register();
 		dev.sbbs.client.items.EnchantView.register();
@@ -153,6 +158,10 @@ public class SBBS implements ClientModInitializer {
 			BazaarPrices.tick();
 			ProfitTracker.tick();
 			PlayerCountWarning.tick();
+			dev.sbbs.client.CookieWarning.tick();
+			dev.sbbs.client.VoidlingAura.tick();
+			dev.sbbs.client.DeathBurst.tick();
+			dev.sbbs.client.WitherLords.tick();
 			ModUsers.tick();
 			UpdateChecker.tick();
 			OnlineCount.tick();

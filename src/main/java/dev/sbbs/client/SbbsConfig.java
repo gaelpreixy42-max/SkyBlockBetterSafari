@@ -155,6 +155,14 @@ public class SbbsConfig extends Config {
 	@Expose
 	public DisplayConfig display = new DisplayConfig();
 
+	@Category(name = "Mob effects", desc = "Animations on the mobs you see")
+	@Expose
+	public MobEffectsConfig mobs = new MobEffectsConfig();
+
+	@Category(name = "Warnings", desc = "Things about to run out")
+	@Expose
+	public WarningConfig warnings = new WarningConfig();
+
 	@Category(name = "Alerts", desc = "Encounter and completion alerts")
 	@Expose
 	public AlertConfig alerts = new AlertConfig();
@@ -861,6 +869,75 @@ public class SbbsConfig extends Config {
 		public boolean pastePreset = false;
 	}
 
+	public static class MobEffectsConfig {
+		@ConfigOption(name = "Custom 3D models", desc = "The switch for all of SBBS's mob models at once. Off, every mob keeps its normal look, whatever the settings below say.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean customModels = true;
+
+		@ConfigOption(name = "Voidling Extremist aura", desc = "An animated void aura around the Voidling Extremists you can see in the End: rune circle, winding strands, shards, halo, and an implosion when one dies. Never through walls.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean voidlingAura = true;
+
+		@ConfigOption(name = "Voidling Extremist model", desc = "Its own look for the Voidling Extremist: a void skin, horns, crystals, a beating core and a wheel of shards. Other endermen are unchanged.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean voidlingModel = true;
+
+		@ConfigOption(name = "Voidling Fanatic model", desc = "Its own look for the Voidling Fanatic, a cultist of the void: hood, crown of stones, swaying robe, sigil and two circling blades.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean fanaticModel = true;
+
+		@ConfigOption(name = "Voidgloom Seraph models", desc = "Their own looks for Voidgloom Seraph I to IV: wings, horns, halos and a crown, growing with the tier.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean seraphModels = true;
+
+		@ConfigOption(name = "Revenant Horror models", desc = "Their own looks for Revenant Horror I to V: bone breaking out, chains, skulls, and horns and fire for tier V.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean revenantModels = true;
+
+		@ConfigOption(name = "Tarantula Broodfather models", desc = "Their own looks for Tarantula Broodfather I to V: fangs, bristles, egg sacs, a circling brood, and an ancient carapace for tier V.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean tarantulaModels = true;
+
+		@ConfigOption(name = "Inferno Demonlord models", desc = "Their own looks for Inferno Demonlord I to IV: horns, a burning heart, wings of blades, and a ring of daggers for tier IV.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean demonlordModels = true;
+
+		@ConfigOption(name = "Wither lord models", desc = "Their own looks for Maxor, Storm, Goldor and Necron in the Catacombs: energy crystals, lightning, gold plate and swords, horns, cloak and skulls.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean witherLordModels = true;
+
+		@ConfigOption(name = "Mob death animation", desc = "A short burst of sparks, a ring and a wisp where a mob you can see dies, in your accent colours. Mobs with their own animation keep it.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean deathBurst = true;
+	}
+
+	public static class WarningConfig {
+
+		@ConfigOption(
+			name = "Booster Cookie warning",
+			desc = "A banner and a chat line when your Booster Cookie is about to run out, and when it does.\n" +
+				"§7Read from the text under the tab list. Nothing is said if you have had no cookie\n" +
+				"§7since the game started.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean cookieWarning = true;
+
+		@ConfigOption(name = "Cookie warning time", desc = "How many hours before the end of the cookie to warn.")
+		@ConfigEditorSlider(minValue = 1, maxValue = 168, minStep = 1)
+		@Expose
+		public int cookieHours = 24;
+	}
+
 	public static class AlertConfig {
 
 		@ConfigOption(
@@ -1300,6 +1377,11 @@ public class SbbsConfig extends Config {
 		@ConfigEditorSlider(minValue = 0f, maxValue = 500f, minStep = 25f)
 		@Expose
 		public int etherwarpMillis = 50;
+
+		@ConfigOption(name = "SBBS Wither Cloak", desc = "Draw the Wither Cloak Sword's veil as six turning shards and a ring that shows the time left, in your accent colours, instead of the creepers.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean customWitherCloak = true;
 	}
 
 	public static class CosmeticConfig {

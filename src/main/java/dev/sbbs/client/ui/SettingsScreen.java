@@ -66,7 +66,7 @@ public final class SettingsScreen extends Screen {
 	}
 
 	/** The categories of the SkyBlock tab, by their field in the config; the rest are the Safari's. */
-	private static final Set<String> SKYBLOCK = Set.of("itemList", "search", "menus", "layouts", "items");
+	private static final Set<String> SKYBLOCK = Set.of("itemList", "search", "menus", "layouts", "items", "mobs", "warnings");
 	private static final String[] TABS = {"SkyBlock", "Safari"};
 
 	private static int tab;
