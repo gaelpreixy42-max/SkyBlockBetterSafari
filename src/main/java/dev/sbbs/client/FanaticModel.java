@@ -103,6 +103,7 @@ public class FanaticModel extends RenderLayer<EndermanRenderState, EndermanModel
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, EndermanRenderState state,
 			float yRot, float xRot) {
+		Nudge.start();
 		if (!(state instanceof VoidlingFlag flag) || flag.sbbs$voidling() != VoidlingFlag.FANATIC || state.isInvisible) return;
 		EndermanModel<EndermanRenderState> model = getParentModel();
 		int overlay = OverlayTexture.NO_OVERLAY;
@@ -110,6 +111,7 @@ public class FanaticModel extends RenderLayer<EndermanRenderState, EndermanModel
 
 		pose.pushPose();
 		model.head.translateAndRotate(pose);
+		Nudge.apart(pose);
 		nodes.submitModelPart(hood, pose, Glow.now(CLOTH), light, overlay, null);
 		// A crown of stones turning above the hood.
 		for (int i = 0; i < STONES; i++) {
@@ -125,6 +127,7 @@ public class FanaticModel extends RenderLayer<EndermanRenderState, EndermanModel
 
 		pose.pushPose();
 		model.body.translateAndRotate(pose);
+		Nudge.apart(pose);
 		nodes.submitModelPart(mantle, pose, Glow.now(CLOTH), light, overlay, null);
 		nodes.submitModelPart(sigil, pose, Glow.now(CLOTH), FULL, overlay, null);
 		nodes.order(1).submitModelPart(sigil, pose, Glow.now(GLOW), FULL, overlay, null);

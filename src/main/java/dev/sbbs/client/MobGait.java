@@ -44,6 +44,17 @@ public final class MobGait {
 	private static final Gait BLOODFIEND = new Gait(-0.04f, -0.06f, 0.04f, -0.55f, 0.3f, -0.1f, 0.1f, 0.03f, 0.7f, 0.7f,
 		0.6f, 0.02f, 0.03f, false);
 
+	/** The Mage Outlaw stands light, a hand raised to its magic. */
+	private static final Gait MAGE = new Gait(-0.02f, 0.05f, 0.07f, -0.9f, -0.15f, 0.2f, 0.12f, 0.03f, 0.6f, 0.6f,
+		0.55f, 0.02f, 0.12f, false);
+	/** The Duke plants itself wide and swaggers. */
+	private static final Gait DUKE = new Gait(0.06f, -0.08f, 0.03f, -0.25f, -0.25f, 0.28f, 0.3f, 0.14f, 0.7f, 0.7f,
+		0.45f, 0.11f, 0.04f, false);
+
+	/** The Wither Spectre drifts, arms held out before it. */
+	private static final Gait SPECTRE = new Gait(0.14f, 0.12f, 0.12f, -1.1f, -1.1f, 0.14f, 0.05f, 0.03f, 0.25f, 0.25f,
+		0.4f, 0.03f, 0.18f, false);
+
 	/** How far through a blow, from 0 to 1. The field is named one way on 26.2 and another since. */
 	private static final java.lang.reflect.Field SWING = swingField();
 
@@ -73,7 +84,7 @@ public final class MobGait {
 
 	private static int kindOf(LivingEntityRenderState state) {
 		return ConfigManager.get().mobs.mobAnimations && !state.isInvisible && state instanceof VoidlingFlag flag
-			? flag.sbbs$voidling() : VoidlingFlag.NONE;
+			? VoidlingFlag.base(flag.sbbs$voidling()) : VoidlingFlag.NONE;
 	}
 
 	private static Gait gait(int kind) {
@@ -86,6 +97,11 @@ public final class MobGait {
 		if (kind == VoidlingFlag.MINER) return MINER;
 		if (kind == VoidlingFlag.DEFENDER) return DEFENDER;
 		if (kind == VoidlingFlag.SEER) return SEER;
+		if (kind == VoidlingFlag.MAGE_OUTLAW) return MAGE;
+		if (kind == VoidlingFlag.BLADESOUL) return DEFENDER;
+		if (kind == VoidlingFlag.SPECTRE) return SPECTRE;
+		if (kind == VoidlingFlag.KADA_KNIGHT) return REDSTONE;
+		if (kind == VoidlingFlag.BARBARIAN_DUKE) return DUKE;
 		return null;
 	}
 
@@ -201,15 +217,48 @@ public final class MobGait {
 		}
 	}
 
+	/** The Mushroom Bull: head down to charge, and pawing the ground while it waits. */
+	public static void bull(ModelPart root, LivingEntityRenderState state) {
+		if (kindOf(state) != VoidlingFlag.MUSHROOM_BULL || state.isBaby) return;
+		float age = state.ageInTicks;
+		float still = 1 - Math.clamp(state.walkAnimationSpeed * 2.5f, 0f, 1f);
+		float breath = Mth.sin(age * 0.1f);
+		ModelPart head = root.getChild("head");
+		head.y += 2.2f + breath * 0.3f;
+		head.z += 0.5f;
+		head.xRot += 0.3f + breath * 0.04f;
+		float cycle = Mth.frac(age / 120);
+		if (cycle < 0.3f) {
+			float paw = Math.max(0, Mth.sin(cycle / 0.3f * 3 * (float) Math.PI * 2)) * still;
+			ModelPart leg = root.getChild("right_front_leg");
+			leg.xRot -= paw * 0.7f;
+			leg.y -= paw * 0.8f;
+		}
+	}
+
 	/** A Sven wolf prowls head low, tail lashing, and howls now and then when it stands. */
 	public static void wolf(ModelPart root, WolfRenderState state) {
 		int kind = kindOf(state);
-		if (kind < VoidlingFlag.SVEN || kind >= VoidlingFlag.BLOODFIEND || state.isSitting || state.isBaby) return;
+		boolean old = kind == VoidlingFlag.OLD_WOLF;
+		if (!old && (kind < VoidlingFlag.SVEN || kind >= VoidlingFlag.BLOODFIEND) || state.isSitting || state.isBaby) return;
 		float age = state.ageInTicks;
 		float walk = Math.clamp(state.walkAnimationSpeed * 2.5f, 0f, 1f);
 		float still = 1 - walk;
 		ModelPart head = root.getChild("head");
 		ModelPart tail = root.getChild("tail");
+		if (old) {
+			// Stiff and tired: head hung, tail down, slow heavy breaths, a shake of the coat now and then.
+			float slow = Mth.sin(age * 0.07f);
+			float shiver = Mth.frac(age / 220) < 0.08f ? Mth.sin(age * 1.7f) * 0.09f * still : 0;
+			head.y += 2.2f + slow * 0.5f;
+			head.xRot += 0.2f;
+			head.zRot += shiver * 1.5f;
+			tail.xRot -= 0.35f;
+			root.getChild("upper_body").y += 0.2f + slow * 0.2f;
+			root.getChild("upper_body").zRot += shiver;
+			root.getChild("body").y -= slow * 0.2f;
+			return;
+		}
 		float cycle = Mth.frac(age / 160);
 		float howl = cycle < 0.2f ? Mth.sin(Math.min(1, cycle / 0.2f * 1.6f) * (float) Math.PI / 2)
 			* Math.min(1, (0.2f - cycle) / 0.04f) * still : 0;

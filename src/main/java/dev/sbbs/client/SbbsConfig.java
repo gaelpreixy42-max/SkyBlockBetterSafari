@@ -900,6 +900,11 @@ public class SbbsConfig extends Config {
 		@Expose
 		public boolean voidlingAura = true;
 
+		@ConfigOption(name = "Boss auras", desc = "An aura around the strongest mobs: a sigil turning on the ground, flames, souls or shards rising, ribbons of light and lightning. Hidden by walls like the mob itself.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean auras = true;
+
 		@ConfigOption(name = "Voidling Extremist model", desc = "Its own look for the Voidling Extremist: a void skin, horns, crystals, a beating core and a wheel of shards. Other endermen are unchanged.")
 		@ConfigEditorBoolean
 		@Expose
@@ -909,6 +914,26 @@ public class SbbsConfig extends Config {
 		@ConfigEditorBoolean
 		@Expose
 		public boolean fanaticModel = true;
+
+		@ConfigOption(name = "Voidling Radical model", desc = "Its own look for the Voidling Radical: a crest of black crystal, broken chains, circling daggers and sparks of the void.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean radicalModel = true;
+
+		@ConfigOption(name = "Voidcrazed Maniac model", desc = "Its own look for the Voidcrazed Maniac: crooked horns, a chattering jaw, blades for fingers and juggled knives.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean maniacModel = true;
+
+		@ConfigOption(name = "Slayer miniboss models", desc = "Their own looks for the minibosses of the slayer quests, from the Revenant Sycophant to the Burningsoul Demon.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean slayerMinibossModels = true;
+
+		@ConfigOption(name = "Rare mob and boss models", desc = "Their own looks for Arachne, the golems, the mythological creatures, the great sea creatures, the Crystal Hollows' dwellers, Kuudra and others.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean rareMobModels = true;
 
 		@ConfigOption(name = "Voidgloom Seraph models", desc = "Their own looks for Voidgloom Seraph I to IV: wings, horns, halos and a crown, growing with the tier.")
 		@ConfigEditorBoolean
@@ -980,12 +1005,27 @@ public class SbbsConfig extends Config {
 		@Expose
 		public boolean endModels = true;
 
+		@ConfigOption(name = "Old Wolf models", desc = "Their own look for the Old Wolves of the Ruins: a white muzzle and beard, a ragged ruff, a rusted shackle and an old arrow.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean wolfModels = true;
+
+		@ConfigOption(name = "Crimson miniboss models", desc = "Their own looks for the Mage Outlaw, with a hat and a floating grimoire, Barbarian Duke X, horned with a great axe, and Ashfang, crowned and fanged.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean minibossModels = true;
+
+		@ConfigOption(name = "Crimson Isle mob models", desc = "Their own looks for Bladesoul, Wither Spectres, Kada Knights and their birds, Pack Magma Cubes, the Magma Boss, Flares and Mushroom Bulls.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean netherModels = true;
+
 		@ConfigOption(name = "Wither lord models", desc = "Their own looks for Maxor, Storm, Goldor and Necron in the Catacombs: energy crystals, lightning, gold plate and swords, horns, cloak and skulls.")
 		@ConfigEditorBoolean
 		@Expose
 		public boolean witherLordModels = true;
 
-		@ConfigOption(name = "Mob death animation", desc = "A short burst of sparks, a ring and a wisp where a mob you can see dies, in your accent colours. Mobs with their own animation keep it.")
+		@ConfigOption(name = "Mob death animation", desc = "Light effects where a mob you can see dies: a flash, a sigil, a wave and sparks in your accent colours. Mobs with a look of their own die their own way.")
 		@ConfigEditorBoolean
 		@Expose
 		public boolean deathBurst = true;

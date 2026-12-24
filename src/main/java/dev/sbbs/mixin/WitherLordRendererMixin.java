@@ -27,6 +27,10 @@ public class WitherLordRendererMixin {
 	@Inject(method = "getTextureLocation(Lnet/minecraft/client/renderer/entity/state/WitherRenderState;)Lnet/minecraft/resources/Identifier;",
 		at = @At("HEAD"), cancellable = true)
 	private void sbbs$skin(WitherRenderState state, CallbackInfoReturnable<Identifier> ci) {
+		if (state instanceof dev.sbbs.client.VoidlingFlag beast && dev.sbbs.client.BeastModel.skin(beast.sbbs$voidling()) != null) {
+			ci.setReturnValue(dev.sbbs.client.BeastModel.skin(beast.sbbs$voidling()));
+			return;
+		}
 		if (state instanceof WitherLordFlag flag && flag.sbbs$lord() != null) {
 			ci.setReturnValue(WitherLordModel.skin(flag.sbbs$lord()));
 		}

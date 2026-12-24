@@ -164,6 +164,7 @@ public class WitherLordModel extends RenderLayer<WitherRenderState, WitherBossMo
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, WitherRenderState state,
 			float yRot, float xRot) {
+		Nudge.start();
 		if (!(state instanceof WitherLordFlag flag) || state.isInvisible) return;
 		Lord lord = flag.sbbs$lord();
 		if (lord == null) return;
@@ -250,6 +251,7 @@ public class WitherLordModel extends RenderLayer<WitherRenderState, WitherBossMo
 			pose.translate(x / 16, y / 16, z / 16);
 			pose.mulPose(turn);
 			pose.scale(scale, scale, scale);
+			Nudge.apart(pose);
 			part(part);
 			pose.popPose();
 		}

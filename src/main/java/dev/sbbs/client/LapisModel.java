@@ -57,6 +57,7 @@ public class LapisModel extends RenderLayer<ZombieRenderState, ZombieModel<Zombi
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, ZombieRenderState state,
 			float yRot, float xRot) {
+		Nudge.start();
 		if (!(state instanceof VoidlingFlag flag) || flag.sbbs$voidling() != VoidlingFlag.LAPIS || state.isInvisible) return;
 		ZombieModel<ZombieRenderState> model = getParentModel();
 		float age = state.ageInTicks;
@@ -105,6 +106,7 @@ public class LapisModel extends RenderLayer<ZombieRenderState, ZombieModel<Zombi
 		pose.translate(x / 16, y / 16, z / 16);
 		pose.mulPose(turn);
 		pose.scale(scale, scale, scale);
+		Nudge.apart(pose);
 		nodes.submitModelPart(part, pose, Glow.now(SOLID), glow ? FULL : light, OverlayTexture.NO_OVERLAY, null);
 		if (glow) nodes.order(1).submitModelPart(part, pose, Glow.now(GLOW), FULL, OverlayTexture.NO_OVERLAY, null);
 		pose.popPose();

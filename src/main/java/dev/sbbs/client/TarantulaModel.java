@@ -75,6 +75,7 @@ public class TarantulaModel extends RenderLayer<LivingEntityRenderState, SpiderM
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, LivingEntityRenderState state,
 			float yRot, float xRot) {
+		Nudge.start();
 		if (!(state instanceof VoidlingFlag flag) || state.isInvisible) return;
 		int tier = flag.sbbs$voidling() - VoidlingFlag.TARANTULA + 1;
 		if (tier < 1 || tier > TIERS) return;
@@ -208,6 +209,7 @@ public class TarantulaModel extends RenderLayer<LivingEntityRenderState, SpiderM
 			pose.translate(x / 16, y / 16, z / 16);
 			pose.mulPose(turn);
 			pose.scale(scale, scale, scale);
+			Nudge.apart(pose);
 			nodes.submitModelPart(part, pose, Glow.now(skin.solid), glow ? FULL : light, OverlayTexture.NO_OVERLAY, null);
 			if (glow) nodes.order(1).submitModelPart(part, pose, Glow.now(skin.glow), FULL, OverlayTexture.NO_OVERLAY, null);
 			pose.popPose();

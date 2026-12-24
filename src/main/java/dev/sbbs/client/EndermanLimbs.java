@@ -68,6 +68,9 @@ public class EndermanLimbs extends RenderLayer<EndermanRenderState, EndermanMode
 		Identifier skin;
 		if (kind == VoidlingFlag.EXTREMIST) skin = VoidlingModel.SKIN;
 		else if (kind == VoidlingFlag.FANATIC) skin = FanaticModel.SKIN;
+		else if (kind == VoidlingFlag.DEVOTEE) skin = MinibossModel.skin(kind);
+		else if (kind == VoidlingFlag.MANIAC) skin = ManiacModel.SKIN;
+		else if (kind == VoidlingFlag.RADICAL) skin = RadicalModel.SKIN;
 		else if (kind >= VoidlingFlag.ZEALOT) skin = ZealotModel.skin(kind - VoidlingFlag.ZEALOT + 1);
 		else skin = SeraphModel.skin(kind - VoidlingFlag.SERAPH + 1);
 		Identifier eyes = Identifier.fromNamespaceAndPath(skin.getNamespace(), skin.getPath().replace(".png", "_eyes.png"));

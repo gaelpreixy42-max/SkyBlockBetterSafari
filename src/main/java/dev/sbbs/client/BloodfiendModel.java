@@ -76,6 +76,7 @@ public class BloodfiendModel extends RenderLayer<AvatarRenderState, PlayerModel>
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, AvatarRenderState state,
 			float yRot, float xRot) {
+		Nudge.start();
 		if (!(state instanceof VoidlingFlag flag) || state.isInvisible) return;
 		int tier = flag.sbbs$voidling() - VoidlingFlag.BLOODFIEND + 1;
 		if (tier < 1 || tier > TIERS) return;
@@ -152,6 +153,7 @@ public class BloodfiendModel extends RenderLayer<AvatarRenderState, PlayerModel>
 			pose.mulPose(new Matrix4f().rotationY((side > 0 ? 0 : TURN / 2) - side * (0.35f + beat))
 				.rotateZ(-0.55f - beat * 0.4f));
 			pose.scale(size, size, size);
+			Nudge.apart(pose);
 			draw.solid("bone", 0, 0, 0, 1, new Matrix4f());
 			draw.solid("bone", 9.5f, 0, 0, 0.8f, new Matrix4f().rotationZ(0.75f));
 			for (int i = 0; i < 3; i++) {
@@ -208,6 +210,7 @@ public class BloodfiendModel extends RenderLayer<AvatarRenderState, PlayerModel>
 			pose.translate(x / 16, y / 16, z / 16);
 			pose.mulPose(turn);
 			pose.scale(scale, scale, scale);
+			Nudge.apart(pose);
 			nodes.submitModelPart(part, pose, Glow.now(skin.solid), glow ? FULL : light, OverlayTexture.NO_OVERLAY, null);
 			if (glow) nodes.order(1).submitModelPart(part, pose, Glow.now(skin.glow), FULL, OverlayTexture.NO_OVERLAY, null);
 			pose.popPose();

@@ -20,6 +20,16 @@ public class TarantulaSkinMixin {
 		at = @At("HEAD"), cancellable = true)
 	private void sbbs$skin(LivingEntityRenderState state, CallbackInfoReturnable<Identifier> ci) {
 		if (!(state instanceof VoidlingFlag flag)) return;
+		net.minecraft.resources.Identifier mini = dev.sbbs.client.MinibossModel.skin(flag.sbbs$voidling());
+		if (mini != null) {
+			ci.setReturnValue(mini);
+			return;
+		}
+		net.minecraft.resources.Identifier beast = dev.sbbs.client.BeastModel.skin(flag.sbbs$voidling());
+		if (beast != null) {
+			ci.setReturnValue(beast);
+			return;
+		}
 		int tier = flag.sbbs$voidling() - VoidlingFlag.TARANTULA + 1;
 		if (tier >= 1 && tier <= TarantulaModel.TIERS) ci.setReturnValue(TarantulaModel.skin(tier));
 		if (flag.sbbs$voidling() == VoidlingFlag.FLAMING_SPIDER) ci.setReturnValue(CrimsonModels.SPIDER_SKIN);

@@ -77,6 +77,7 @@ public final class CrimsonModels {
 		@Override
 		public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, LivingEntityRenderState state,
 				float yRot, float xRot) {
+		Nudge.start();
 			if (!wants(state, VoidlingFlag.FLAMING_SPIDER)) return;
 			float age = state.ageInTicks;
 			Draw draw = new Draw(pose, nodes, light);
@@ -108,6 +109,7 @@ public final class CrimsonModels {
 		@Override
 		public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, SlimeRenderState state,
 				float yRot, float xRot) {
+		Nudge.start();
 			if (!wants(state, VoidlingFlag.MAGMA_RIDER)) return;
 			float age = state.ageInTicks;
 			Draw draw = new Draw(pose, nodes, light);
@@ -141,6 +143,7 @@ public final class CrimsonModels {
 		@Override
 		public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, ZombifiedPiglinRenderState state,
 				float yRot, float xRot) {
+		Nudge.start();
 			if (!wants(state, VoidlingFlag.MAGMA_RIDER)) return;
 			float age = state.ageInTicks;
 			Draw draw = new Draw(pose, nodes, light);
@@ -195,6 +198,7 @@ public final class CrimsonModels {
 			pose.translate(x / 16, y / 16, z / 16);
 			pose.mulPose(turn);
 			pose.scale(scale, scale, scale);
+			Nudge.apart(pose);
 			nodes.submitModelPart(part, pose, Glow.now(SOLID), glow ? FULL : light, OverlayTexture.NO_OVERLAY, null);
 			if (glow) nodes.order(1).submitModelPart(part, pose, Glow.now(GLOW), FULL, OverlayTexture.NO_OVERLAY, null);
 			pose.popPose();

@@ -26,6 +26,9 @@ public class WitherSkeletonRendererMixin {
 	@Inject(method = "getTextureLocation(Lnet/minecraft/client/renderer/entity/state/SkeletonRenderState;)Lnet/minecraft/resources/Identifier;",
 		at = @At("HEAD"), cancellable = true)
 	private void sbbs$skin(SkeletonRenderState state, CallbackInfoReturnable<Identifier> ci) {
+		if (state instanceof dev.sbbs.client.VoidlingFlag flag && flag.sbbs$voidling() == dev.sbbs.client.VoidlingFlag.BLADESOUL) {
+			ci.setReturnValue(dev.sbbs.client.NetherModel.skin(flag.sbbs$voidling()));
+		}
 		int kind = EndGuardModel.kind(state);
 		if (kind != 0) ci.setReturnValue(EndGuardModel.skin(kind));
 	}

@@ -57,6 +57,7 @@ public class RedstonePiglinModel extends RenderLayer<ZombifiedPiglinRenderState,
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, ZombifiedPiglinRenderState state,
 			float yRot, float xRot) {
+		Nudge.start();
 		if (!(state instanceof VoidlingFlag flag) || flag.sbbs$voidling() != VoidlingFlag.REDSTONE || state.isInvisible) return;
 		ZombifiedPiglinModel model = getParentModel();
 		float age = state.ageInTicks;
@@ -104,6 +105,7 @@ public class RedstonePiglinModel extends RenderLayer<ZombifiedPiglinRenderState,
 		pose.translate(x / 16, y / 16, z / 16);
 		pose.mulPose(turn);
 		pose.scale(scale, scale, scale);
+		Nudge.apart(pose);
 		nodes.submitModelPart(part, pose, Glow.now(SOLID), glow ? FULL : light, OverlayTexture.NO_OVERLAY, null);
 		if (glow) nodes.order(1).submitModelPart(part, pose, Glow.now(GLOW), FULL, OverlayTexture.NO_OVERLAY, null);
 		pose.popPose();

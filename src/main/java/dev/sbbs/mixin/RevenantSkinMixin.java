@@ -21,6 +21,11 @@ public class RevenantSkinMixin {
 		at = @At("HEAD"), cancellable = true)
 	private void sbbs$skin(ZombieRenderState state, CallbackInfoReturnable<Identifier> ci) {
 		if (!(state instanceof VoidlingFlag flag)) return;
+		net.minecraft.resources.Identifier mini = dev.sbbs.client.MinibossModel.skin(flag.sbbs$voidling());
+		if (mini != null) {
+			ci.setReturnValue(mini);
+			return;
+		}
 		int tier = flag.sbbs$voidling() - VoidlingFlag.REVENANT + 1;
 		if (tier >= 1 && tier <= RevenantModel.TIERS) ci.setReturnValue(RevenantModel.skin(tier));
 		int ghoul = flag.sbbs$voidling() - VoidlingFlag.GHOUL + 1;

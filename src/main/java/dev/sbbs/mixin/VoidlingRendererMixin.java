@@ -31,6 +31,10 @@ public class VoidlingRendererMixin {
 			(RenderLayerParent<EndermanRenderState, EndermanModel<EndermanRenderState>>) (Object) this));
 		((LayerAdderAccessor) this).sbbs$addLayer(new ZealotModel(
 			(RenderLayerParent<EndermanRenderState, EndermanModel<EndermanRenderState>>) (Object) this));
+		((LayerAdderAccessor) this).sbbs$addLayer(new dev.sbbs.client.RadicalModel(
+			(RenderLayerParent<EndermanRenderState, EndermanModel<EndermanRenderState>>) (Object) this));
+		((LayerAdderAccessor) this).sbbs$addLayer(new dev.sbbs.client.ManiacModel(
+			(RenderLayerParent<EndermanRenderState, EndermanModel<EndermanRenderState>>) (Object) this));
 		((LayerAdderAccessor) this).sbbs$addLayer(new FanaticModel(
 			(RenderLayerParent<EndermanRenderState, EndermanModel<EndermanRenderState>>) (Object) this));
 	}
@@ -39,8 +43,11 @@ public class VoidlingRendererMixin {
 		at = @At("HEAD"), cancellable = true)
 	private void sbbs$skin(EndermanRenderState state, CallbackInfoReturnable<Identifier> ci) {
 		if (!(state instanceof VoidlingFlag flag)) return;
-		if (flag.sbbs$voidling() == VoidlingFlag.EXTREMIST) ci.setReturnValue(VoidlingModel.SKIN);
+		if (flag.sbbs$voidling() == VoidlingFlag.DEVOTEE) ci.setReturnValue(dev.sbbs.client.MinibossModel.skin(VoidlingFlag.DEVOTEE));
+		else if (flag.sbbs$voidling() == VoidlingFlag.EXTREMIST) ci.setReturnValue(VoidlingModel.SKIN);
 		else if (flag.sbbs$voidling() == VoidlingFlag.FANATIC) ci.setReturnValue(FanaticModel.SKIN);
+		else if (flag.sbbs$voidling() == VoidlingFlag.MANIAC) ci.setReturnValue(dev.sbbs.client.SculptModel.skin(VoidlingFlag.MANIAC));
+		else if (flag.sbbs$voidling() == VoidlingFlag.RADICAL) ci.setReturnValue(dev.sbbs.client.SculptModel.skin(VoidlingFlag.RADICAL));
 		else if (flag.sbbs$voidling() >= VoidlingFlag.ZEALOT && flag.sbbs$voidling() <= VoidlingFlag.ZEALOT_SPECIAL) {
 			ci.setReturnValue(ZealotModel.skin(flag.sbbs$voidling() - VoidlingFlag.ZEALOT + 1));
 		}

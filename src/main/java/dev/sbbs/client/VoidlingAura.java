@@ -54,6 +54,12 @@ public final class VoidlingAura {
 	private static final String SOUL = "Packmaster Soul";
 	private static final java.util.regex.Pattern BLOODFIEND =
 		java.util.regex.Pattern.compile("Bloodfiend (IV|V|III|II|I)\\b");
+	/** Its followers are named "Ashfang Follower" and the like: only its own name has its health next. */
+	private static final java.util.regex.Pattern ASHFANG = java.util.regex.Pattern.compile("\\bAshfang [0-9]");
+	private static final java.util.regex.Pattern BLADESOUL = java.util.regex.Pattern.compile("\\bBladesoul [0-9]");
+	/** With a level before it: flares that players set down go by other names, and no level. */
+	private static final java.util.regex.Pattern FLARE = java.util.regex.Pattern.compile("\\[Lv[0-9]+\\].*\\bFlare [0-9]");
+	private static final java.util.regex.Pattern MAGMA_BOSS = java.util.regex.Pattern.compile("\\[Lv[0-9]+\\].*Magma Boss");
 	private static final double RANGE = 32;
 	/** Further than the aura: the model is only the mob's own look. */
 	private static final double FIND_RANGE = 64;
@@ -88,7 +94,7 @@ public final class VoidlingAura {
 		}
 		if (++ticks % 5 != 0) return;
 		if (client.player == null || level == null || !(ConfigManager.get().mobs.voidlingAura || ConfigManager.get().mobs.voidlingModel
-			|| ConfigManager.get().mobs.fanaticModel || ConfigManager.get().mobs.seraphModels
+			|| ConfigManager.get().mobs.fanaticModel || ConfigManager.get().mobs.radicalModel || ConfigManager.get().mobs.maniacModel || ConfigManager.get().mobs.slayerMinibossModels || ConfigManager.get().mobs.rareMobModels || ConfigManager.get().mobs.seraphModels
 			|| ConfigManager.get().mobs.revenantModels || ConfigManager.get().mobs.tarantulaModels
 			|| ConfigManager.get().mobs.demonlordModels || ConfigManager.get().mobs.svenModels
 			|| ConfigManager.get().mobs.bloodfiendModels || ConfigManager.get().mobs.ghoulModels
@@ -98,7 +104,10 @@ public final class VoidlingAura {
 			|| ConfigManager.get().mobs.redstoneModels
 			|| ConfigManager.get().mobs.emeraldModels
 			|| ConfigManager.get().mobs.minerModels
-			|| ConfigManager.get().mobs.endModels)
+			|| ConfigManager.get().mobs.endModels
+			|| ConfigManager.get().mobs.wolfModels
+			|| ConfigManager.get().mobs.minibossModels
+			|| ConfigManager.get().mobs.netherModels)
 			|| !SafariLocation.inSkyBlock()) {
 			mobs.clear();
 			return;
@@ -115,7 +124,8 @@ public final class VoidlingAura {
 				mountAndRider(stand);
 				continue;
 			}
-			LivingEntity under = under(stand, kind >= VoidlingFlag.BLOODFIEND && kind < VoidlingFlag.GHOUL);
+			if (several(stand, kind)) continue;
+			LivingEntity under = under(stand, kind);
 			if (under == null) continue;
 			// The Special Zealot goes by its fellows' name, and is told by what it carries.
 			if ((kind == VoidlingFlag.ZEALOT || kind == VoidlingFlag.ZEALOT_BRUISER) && carriesFrame(under)) {
@@ -136,9 +146,34 @@ public final class VoidlingAura {
 		}
 	}
 
+	/** In the order of their numbers from {@link VoidlingFlag#MINI}. */
+	private static final String[] MINIBOSSES = {"Revenant Sycophant", "Revenant Champion", "Deformed Revenant",
+		"Atoned Champion", "Atoned Revenant", "Tarantula Vermin", "Tarantula Beast", "Mutant Tarantula",
+		"Primordial Jockey", "Primordial Viscount", "Pack Enforcer", "Sven Follower", "Sven Alpha",
+		"Voidling Devotee", "Flare Demon", "Kindleheart Demon", "Burningsoul Demon"};
+
+	/**
+	 * The rare mobs and bosses, in the order of their numbers from {@link VoidlingFlag#BEAST}. Common
+	 * words are only taken after a level, as a mob's name has it.
+	 */
+	private static final java.util.regex.Pattern[] BEASTS = java.util.stream.Stream.of("\\[Lv[0-9]+\\].*\\bArachne [0-9]",
+		"Arachne's Brood", "Broodmother", "Endstone Protector", "\\[Lv[0-9]+\\].*\\bVanquisher\\b", "Headless Horseman",
+		"Minos Inquisitor", "Minos Champion", "\\bMinotaur [0-9]", "Gaia Construct", "Siamese Lynx",
+		"\\[Lv[0-9]+\\].*\\bThunder [0-9]", "Lord Jawbus", "\\[Lv[0-9]+\\].*\\bAutomaton\\b", "\\[Lv[0-9]+\\].*\\bBal [0-9]",
+		"\\[Lv[0-9]+\\].*\\bYog [0-9]", "\\[Lv[0-9]+\\].*\\bSludge [0-9]", "\\[Lv[0-9]+\\].*\\bKuudra\\b")
+		.map(java.util.regex.Pattern::compile).toArray(java.util.regex.Pattern[]::new);
+
 	private static int kindOf(String name) {
+		for (int i = 0; i < BEASTS.length; i++) {
+			if (BEASTS[i].matcher(name).find()) return VoidlingFlag.BEAST + i;
+		}
+		for (int i = 0; i < MINIBOSSES.length; i++) {
+			if (name.contains(MINIBOSSES[i])) return VoidlingFlag.MINI + i;
+		}
 		if (name.contains(NAME)) return VoidlingFlag.EXTREMIST;
 		if (name.contains(FANATIC)) return VoidlingFlag.FANATIC;
+		if (name.contains("Voidcrazed Maniac")) return VoidlingFlag.MANIAC;
+		if (name.contains("Voidling Radical")) return VoidlingFlag.RADICAL;
 		var numbers = java.util.List.of("I", "II", "III", "IV", "V");
 		var seraph = SERAPH.matcher(name);
 		if (seraph.find()) return VoidlingFlag.SERAPH + numbers.indexOf(seraph.group(1));
@@ -148,6 +183,17 @@ public final class VoidlingAura {
 		if (name.contains(SOUL)) return VoidlingFlag.SVEN + 4;
 		var sven = SVEN.matcher(name);
 		if (sven.find()) return VoidlingFlag.SVEN + numbers.indexOf(sven.group(1));
+		if (BLADESOUL.matcher(name).find()) return VoidlingFlag.BLADESOUL;
+		if (name.contains("Wither Spectre")) return VoidlingFlag.SPECTRE;
+		if (name.contains("Mushroom Bull")) return VoidlingFlag.MUSHROOM_BULL;
+		if (name.contains("Kada Knight")) return VoidlingFlag.KADA_KNIGHT;
+		if (name.contains("Pack Magma Cube")) return VoidlingFlag.PACK_CUBE;
+		if (MAGMA_BOSS.matcher(name).find()) return VoidlingFlag.MAGMA_BOSS;
+		if (FLARE.matcher(name).find()) return VoidlingFlag.FLARE;
+		if (name.contains("Mage Outlaw")) return VoidlingFlag.MAGE_OUTLAW;
+		if (name.contains("Barbarian Duke")) return VoidlingFlag.BARBARIAN_DUKE;
+		if (ASHFANG.matcher(name).find()) return VoidlingFlag.ASHFANG;
+		if (name.contains("Old Wolf")) return VoidlingFlag.OLD_WOLF;
 		if (name.contains("Crypt Ghoul")) return VoidlingFlag.GHOUL;
 		if (name.contains("Golden Ghoul")) return VoidlingFlag.GHOUL + 1;
 		if (name.contains("Redstone Piglin") || name.contains("Redstone Pigman")) return VoidlingFlag.REDSTONE;
@@ -170,12 +216,16 @@ public final class VoidlingAura {
 		return revenant.find() ? VoidlingFlag.REVENANT + numbers.indexOf(revenant.group(1)) : VoidlingFlag.NONE;
 	}
 
-	private static LivingEntity under(ArmorStand stand, boolean character) {
+	private static LivingEntity under(ArmorStand stand, int kind) {
+		boolean bloodfiend = kind >= VoidlingFlag.BLOODFIEND && kind < VoidlingFlag.GHOUL;
+		boolean character = bloodfiend || kind == VoidlingFlag.MAGE_OUTLAW || kind == VoidlingFlag.BARBARIAN_DUKE
+			|| kind >= VoidlingFlag.BEAST + 6 && kind <= VoidlingFlag.BEAST + 8;
 		LivingEntity best = null;
 		double closest = 1.5 * 1.5;
 		for (Entity entity : level.entitiesForRendering()) {
 			if (!(entity instanceof LivingEntity mob) || mob instanceof ArmorStand || !mob.isAlive()) continue;
-			if (character ? !isBloodfiend(mob) : mob instanceof Player) continue;
+			if (character ? !(bloodfiend ? isBloodfiend(mob) : isCharacter(mob, kind))
+					: mob instanceof Player player && (kind != VoidlingFlag.SPECTRE || player.getUUID().version() == 4)) continue;
 			double x = mob.getX() - stand.getX();
 			double z = mob.getZ() - stand.getZ();
 			double up = stand.getY() - mob.getY();
@@ -201,6 +251,81 @@ public final class VoidlingAura {
 			if (up < 0 || up > 7 || x * x + z * z >= 1.5 * 1.5) continue;
 			mobs.computeIfAbsent(mob, m -> new Seen()).kind = VoidlingFlag.MAGMA_RIDER;
 		}
+	}
+
+	/** The names that stand over several mobs, or over one of a known type: true if this was one. */
+	private static boolean several(ArmorStand stand, int kind) {
+		int beast = kind - VoidlingFlag.BEAST;
+		// The three of them shaped as players are found as the other characters are.
+		if (beast >= 0 && beast < VoidlingFlag.BEASTS && (beast < 6 || beast > 8)) {
+			column(stand, beast == 17 ? 9 : 2, beast == 17 ? 30 : beast == 4 ? 9 : 6, shapes(beast, kind));
+			return true;
+		}
+		switch (kind) {
+			case VoidlingFlag.ASHFANG -> crown(column(stand, 0.8, 8, Map.of("blaze", kind)), VoidlingFlag.ASHFANG_CROWN);
+			case VoidlingFlag.FLARE -> crown(column(stand, 0.8, 8, Map.of("blaze", kind)), VoidlingFlag.FLARE_CROWN);
+			case VoidlingFlag.BLADESOUL -> column(stand, 0.8, 8,
+				Map.of("wither_skeleton", kind, "blaze", VoidlingFlag.BLADESOUL_FLAME));
+			case VoidlingFlag.KADA_KNIGHT -> column(stand, 1.5, 5,
+				Map.of("zombified_piglin", kind, "chicken", VoidlingFlag.KADA_STEED));
+			case VoidlingFlag.MUSHROOM_BULL -> column(stand, 1.5, 5, Map.of("mooshroom", kind));
+			case VoidlingFlag.PACK_CUBE -> column(stand, 1.5, 6, Map.of("magma_cube", kind));
+			// Far bigger than the others, and its name far higher.
+			case VoidlingFlag.MAGMA_BOSS -> column(stand, 5, 20, Map.of("magma_cube", kind));
+			default -> {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** The types of entity each of the rare mobs may be made of. */
+	private static Map<String, Integer> shapes(int beast, int kind) {
+		return switch (beast) {
+			case 0, 1, 2 -> Map.of("spider", kind, "cave_spider", kind);
+			case 3, 9, 12, 13 -> Map.of("iron_golem", kind);
+			case 4 -> Map.of("wither", kind);
+			case 5 -> Map.of("horse", kind, "skeleton_horse", kind, "zombie_horse", kind);
+			case 10 -> Map.of("ocelot", kind);
+			case 11 -> Map.of("guardian", kind, "elder_guardian", kind);
+			case 16 -> Map.of("slime", kind);
+			default -> Map.of("magma_cube", kind);
+		};
+	}
+
+	private static void crown(LivingEntity highest, int kind) {
+		if (highest != null) mobs.get(highest).kind = kind;
+	}
+
+	/** Gives every mob of these types under the name its look, and tells which stands highest. */
+	private static LivingEntity column(ArmorStand stand, double radius, double reach, Map<String, Integer> looks) {
+		LivingEntity highest = null;
+		for (Entity entity : level.entitiesForRendering()) {
+			if (!(entity instanceof LivingEntity mob) || !mob.isAlive()) continue;
+			Integer look = looks.get(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath());
+			if (look == null) continue;
+			double x = mob.getX() - stand.getX();
+			double z = mob.getZ() - stand.getZ();
+			double up = stand.getY() - mob.getY();
+			// Narrow, so that a follower passing by is not taken for a part of it.
+			if (up < 0 || up > reach || x * x + z * z >= radius * radius) continue;
+			mobs.computeIfAbsent(mob, m -> new Seen()).kind = look;
+			if (highest == null || mob.getY() > highest.getY()) highest = mob;
+		}
+		return highest;
+	}
+
+	/**
+	 * The Mage Outlaw and the Duke are characters of the server's, shaped as players: their ids are
+	 * not of the version real players' are, and each has its own name. The test world stands
+	 * mannequins in for them.
+	 */
+	private static boolean isCharacter(LivingEntity mob, int kind) {
+		if (mob instanceof net.minecraft.world.entity.decoration.Mannequin) return true;
+		if (!(mob instanceof Player player) || player.getUUID().version() == 4) return false;
+		String called = kind == VoidlingFlag.MAGE_OUTLAW ? "Mage Outlaw" : kind == VoidlingFlag.BARBARIAN_DUKE ? "DukeBarb"
+			: kind == VoidlingFlag.BEAST + 6 ? "Minos Inquisitor" : kind == VoidlingFlag.BEAST + 7 ? "Minos Champion" : "Minotaur";
+		return player.getGameProfile().name().startsWith(called);
 	}
 
 	/** Asked by name: the enderman's class is not spelt the same from one game version to the next. */
@@ -238,7 +363,14 @@ public final class VoidlingAura {
 		boolean wanted = switch (seen.kind) {
 			case VoidlingFlag.EXTREMIST -> settings.voidlingModel;
 			case VoidlingFlag.FANATIC -> settings.fanaticModel;
-			default -> seen.kind >= VoidlingFlag.DEFENDER ? settings.endModels
+			case VoidlingFlag.RADICAL -> settings.radicalModel;
+			case VoidlingFlag.MANIAC -> settings.maniacModel;
+			default -> seen.kind >= VoidlingFlag.BEAST ? settings.rareMobModels
+				: seen.kind >= VoidlingFlag.MINI ? settings.slayerMinibossModels
+				: seen.kind >= VoidlingFlag.BLADESOUL ? settings.netherModels
+				: seen.kind >= VoidlingFlag.MAGE_OUTLAW ? settings.minibossModels
+				: seen.kind >= VoidlingFlag.OLD_WOLF ? settings.wolfModels
+				: seen.kind >= VoidlingFlag.DEFENDER ? settings.endModels
 				: seen.kind >= VoidlingFlag.MINER ? settings.minerModels
 				: seen.kind >= VoidlingFlag.EMERALD ? settings.emeraldModels
 				: seen.kind >= VoidlingFlag.REDSTONE ? settings.redstoneModels
@@ -281,8 +413,6 @@ public final class VoidlingAura {
 			if (seen.died != 0) {
 				if (now - seen.died >= IMPLODE_MILLIS) {
 					if (mob.isRemoved()) all.remove();
-				} else if (seen.visible) {
-					implode(seen.at, (now - seen.died) / (double) IMPLODE_MILLIS);
 				}
 				continue;
 			}
@@ -371,27 +501,6 @@ public final class VoidlingAura {
 		Gizmos.line(left, bottom, edge, 1.8f);
 		Gizmos.line(bottom, right, edge, 1.8f);
 		Gizmos.line(right, top, edge, 1.8f);
-	}
-
-	/** Everything falls into the middle of the body, then a ring goes out. */
-	static void implode(Vec3 feet, double done) {
-		Vec3 heart = feet.add(0, 1.5, 0);
-		if (done < 0.55) {
-			double in = done / 0.55;
-			for (int i = 0; i < 24; i++) {
-				double y = noise(i, 3, 1);
-				double flat = Math.sqrt(Math.max(0, 1 - y * y));
-				double angle = i * 2.4;
-				Vec3 way = new Vec3(Math.cos(angle) * flat, y, Math.sin(angle) * flat);
-				double far = 1.9 * (1 - in * in);
-				Gizmos.line(heart.add(way.scale(far)), heart.add(way.scale(far * 0.65)),
-					argb(1, mix(VOID, GLOW, in)), 3f);
-			}
-		} else {
-			double out = easeOut((done - 0.55) / 0.45);
-			circle(feet, 0.2 + out * 2.6, 1.5, argb(1 - out, GLOW), (float) (1 + 6 * (1 - out)));
-			circle(feet, 0.2 + out * 1.8, 0.06, argb(1 - out, VOID), (float) (1 + 5 * (1 - out)));
-		}
 	}
 
 	private static void circle(Vec3 centre, double radius, double height, int colour, float width) {

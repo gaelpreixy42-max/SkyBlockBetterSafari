@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -19,15 +18,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-import static dev.sbbs.client.WitherCloak.argb;
-import static dev.sbbs.client.WitherCloak.around;
-import static dev.sbbs.client.WitherCloak.easeOut;
-import static dev.sbbs.client.WitherCloak.mix;
-import static dev.sbbs.client.WitherCloak.noise;
-
 /**
- * A short burst where a mob dies: a flash, sparks flung out and falling, a ring on the ground
- * and a wisp rising. Mobs with a look of their own die their own way ({@link CustomDeaths}).
+ * What is drawn where a mob dies: a flash, a sigil, a wave and more. Mobs with a look of their
+ * own die their own way ({@link CustomDeaths}).
  *
  * <p>Decoration only: for mobs the player can see, nearby, and only once they are already dying.
  */
@@ -38,7 +31,6 @@ public final class DeathBurst {
 	private static final double BOSS_RANGE = 64;
 	/** Enough for a pile killed at once without filling the screen. */
 	private static final int MOST = 16;
-	private static final double TURN = Math.PI * 2;
 
 	private record Burst(Vec3 feet, double height, double width, long at, int seed, CustomDeaths.Style style,
 			int tier) {
@@ -59,7 +51,8 @@ public final class DeathBurst {
 			done.clear();
 		}
 		var mobSettings = ConfigManager.get().mobs;
-		if (client.player == null || level == null || !(mobSettings.deathBurst || mobSettings.mobSounds)
+		if (client.player == null || level == null
+			|| !(mobSettings.deathBurst || mobSettings.mobSounds || mobSettings.voidlingAura)
 			|| !SafariLocation.inSkyBlock()) return;
 		for (Entity entity : level.entitiesForRendering()) {
 			if (!(entity instanceof LivingEntity mob) || mob instanceof ArmorStand
@@ -71,8 +64,8 @@ public final class DeathBurst {
 			if (mob.distanceTo(client.player) > (lord != null ? BOSS_RANGE : RANGE)
 				|| !client.player.hasLineOfSight(mob)) continue;
 			MobSounds.death(mob, VoidlingAura.modelOf(mob), lord != null);
-			// The Extremist's aura has its death already.
-			if (VoidlingAura.owns(mob) || !mobSettings.deathBurst || bursts.size() >= MOST) continue;
+			// The Extremist's death goes with its aura, whether or not the others are wanted.
+			if (!(mobSettings.deathBurst || VoidlingAura.owns(mob)) || bursts.size() >= MOST) continue;
 			CustomDeaths.Style style = CustomDeaths.Style.BASIC;
 			int tier = 0;
 			int model = VoidlingAura.modelOf(mob);
@@ -82,6 +75,29 @@ public final class DeathBurst {
 				style = CustomDeaths.Style.EXTREMIST;
 			} else if (model == VoidlingFlag.FANATIC) {
 				style = CustomDeaths.Style.FANATIC;
+			} else if (model == VoidlingFlag.MANIAC) {
+				style = CustomDeaths.Style.MANIAC;
+			} else if (model == VoidlingFlag.RADICAL) {
+				style = CustomDeaths.Style.RADICAL;
+			} else if (model >= VoidlingFlag.BEAST) {
+				style = CustomDeaths.Style.BEAST;
+				tier = model - VoidlingFlag.BEAST;
+			} else if (model >= VoidlingFlag.MINI) {
+				style = CustomDeaths.Style.SLAYER;
+				tier = model - VoidlingFlag.MINI;
+			} else if (model >= VoidlingFlag.BLADESOUL) {
+				style = CustomDeaths.Style.NETHER;
+				// The lesser parts of a mob (its fire, its bird, its lower blazes) only shed embers.
+				tier = model == VoidlingFlag.BLADESOUL ? 1 : model == VoidlingFlag.SPECTRE ? 2
+					: model == VoidlingFlag.KADA_KNIGHT ? 3 : model == VoidlingFlag.PACK_CUBE ? 4
+					: model == VoidlingFlag.MAGMA_BOSS ? 5 : model == VoidlingFlag.FLARE_CROWN ? 6
+					: model == VoidlingFlag.MUSHROOM_BULL ? 7 : 0;
+			} else if (model >= VoidlingFlag.MAGE_OUTLAW) {
+				style = CustomDeaths.Style.MINIBOSS;
+				// The lower blazes of Ashfang only shed embers: the crowned one has the whole death.
+				tier = model == VoidlingFlag.ASHFANG ? 0 : model == VoidlingFlag.ASHFANG_CROWN ? 3 : model - VoidlingFlag.MAGE_OUTLAW + 1;
+			} else if (model >= VoidlingFlag.OLD_WOLF) {
+				style = CustomDeaths.Style.OLD_WOLF;
 			} else if (model >= VoidlingFlag.DEFENDER) {
 				style = CustomDeaths.Style.LAPIS;
 				tier = 5 + model - VoidlingFlag.DEFENDER;
@@ -130,7 +146,7 @@ public final class DeathBurst {
 	}
 
 	public static void register() {
-		LevelRenderEvents.BEFORE_GIZMOS.register(DeathBurst::render);
+		LevelRenderEvents.COLLECT_SUBMITS.register(DeathBurst::render);
 	}
 
 	private static void render(LevelRenderContext context) {
@@ -139,63 +155,22 @@ public final class DeathBurst {
 		int first = menus.fancyAccent == 0 ? 0xFF3B4E : menus.fancyAccent & 0xFFFFFF;
 		int second = menus.fancyAccent2 == 0 ? 0xFFFFFF : menus.fancyAccent2 & 0xFFFFFF;
 		long now = System.currentTimeMillis();
+		Vec3 camera = context.levelState().cameraRenderState.pos;
 		for (Iterator<Burst> all = bursts.iterator(); all.hasNext(); ) {
 			Burst burst = all.next();
-			double t = (now - burst.at) / (double) burst.style.millis;
+			float t = (now - burst.at) / (float) burst.style.millis;
 			if (t >= 1) {
 				all.remove();
 				continue;
 			}
-			if (burst.style == CustomDeaths.Style.BASIC) draw(burst, t, first, second);
-			else CustomDeaths.draw(burst.style, burst.tier, burst.feet, burst.height, t, burst.seed);
+			AuraBrush brush = new AuraBrush(context.submitNodeCollector(), (float) (burst.feet.x - camera.x),
+				(float) (burst.feet.y - camera.y), (float) (burst.feet.z - camera.z));
+			if (burst.style == CustomDeaths.Style.BASIC) {
+				CustomDeaths.plain(brush, (float) burst.height, (float) burst.width, t, burst.seed, first, second);
+			} else {
+				CustomDeaths.draw(burst.style, burst.tier, brush, (float) burst.height, (float) burst.width, t, burst.seed);
+			}
+			brush.flush();
 		}
-	}
-
-	private static void draw(Burst burst, double t, int first, int second) {
-		double out = easeOut(t);
-		double fade = 1 - t;
-		Vec3 heart = burst.feet.add(0, burst.height * 0.5, 0);
-
-		// The flash: a star that shrinks away at once.
-		if (t < 0.25) {
-			double reach = burst.width * (0.4 + t * 2.4);
-			int colour = argb(1 - t * 4, mix(first, 0xFFFFFF, 0.8));
-			Gizmos.line(heart.add(-reach, 0, 0), heart.add(reach, 0, 0), colour, 4f);
-			Gizmos.line(heart.add(0, -reach, 0), heart.add(0, reach, 0), colour, 4f);
-			Gizmos.line(heart.add(0, 0, -reach), heart.add(0, 0, reach), colour, 4f);
-		}
-
-		// Sparks flung every way, slowing and falling.
-		for (int i = 0; i < 18; i++) {
-			double up = noise(i, burst.seed, 1);
-			double flat = Math.sqrt(Math.max(0, 1 - up * up));
-			double angle = i * 2.4 + burst.seed;
-			double speed = (0.7 + 0.45 * Math.abs(noise(i, burst.seed, 2))) * (0.6 + burst.height * 0.5);
-			Vec3 head = spark(heart, angle, flat, up, speed, t);
-			Vec3 tail = spark(heart, angle, flat, up, speed, Math.max(0, t - 0.09));
-			Gizmos.line(tail, head, argb(fade, i % 3 == 0 ? second : first), (float) (1 + 3 * fade));
-		}
-
-		// A ring running out along the ground.
-		double radius = burst.width * 0.4 + out * (0.7 + burst.width);
-		for (int i = 0; i < 32; i++) {
-			Gizmos.line(around(burst.feet, i * TURN / 32, radius, 0.05), around(burst.feet, (i + 1) * TURN / 32, radius, 0.05),
-				argb(fade, mix(first, second, 0.5 + 0.5 * Math.sin(i * TURN / 16))), (float) (1 + 4 * fade));
-		}
-
-		// What leaves the body: a wisp winding upwards.
-		Vec3 last = null;
-		for (int i = 0; i <= 14; i++) {
-			double s = out - i * 0.045;
-			if (s < 0) break;
-			Vec3 at = around(burst.feet, s * TURN * 1.6 + burst.seed, 0.22 * (1 - s) + 0.04, burst.height * 0.4 + s * (burst.height + 0.6));
-			if (last != null) Gizmos.line(last, at, argb(fade * (1 - i / 15.0), mix(second, 0xFFFFFF, 0.4)), 3f);
-			last = at;
-		}
-	}
-
-	private static Vec3 spark(Vec3 from, double angle, double flat, double up, double speed, double t) {
-		double far = easeOut(t) * speed;
-		return from.add(Math.cos(angle) * flat * far, up * far - 0.9 * t * t, Math.sin(angle) * flat * far);
 	}
 }

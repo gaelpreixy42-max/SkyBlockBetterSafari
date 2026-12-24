@@ -27,6 +27,13 @@ public class MagmaCubeRendererMixin {
 	@Inject(method = "getTextureLocation(Lnet/minecraft/client/renderer/entity/state/SlimeRenderState;)Lnet/minecraft/resources/Identifier;",
 		at = @At("HEAD"), cancellable = true)
 	private void sbbs$skin(SlimeRenderState state, CallbackInfoReturnable<Identifier> ci) {
+		if (state instanceof VoidlingFlag flag && (flag.sbbs$voidling() == VoidlingFlag.PACK_CUBE
+				|| flag.sbbs$voidling() == VoidlingFlag.MAGMA_BOSS)) {
+			ci.setReturnValue(dev.sbbs.client.NetherModel.skin(flag.sbbs$voidling()));
+		}
+		if (state instanceof VoidlingFlag flag && dev.sbbs.client.BeastModel.skin(flag.sbbs$voidling()) != null) {
+			ci.setReturnValue(dev.sbbs.client.BeastModel.skin(flag.sbbs$voidling()));
+		}
 		if (state instanceof VoidlingFlag flag && flag.sbbs$voidling() == VoidlingFlag.MAGMA_RIDER) {
 			ci.setReturnValue(CrimsonModels.CUBE_SKIN);
 		}

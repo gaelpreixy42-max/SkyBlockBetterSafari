@@ -107,6 +107,7 @@ public class VoidlingModel extends RenderLayer<EndermanRenderState, EndermanMode
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, EndermanRenderState state,
 			float yRot, float xRot) {
+		Nudge.start();
 		if (!(state instanceof VoidlingFlag flag) || flag.sbbs$voidling() != VoidlingFlag.EXTREMIST || state.isInvisible) return;
 		EndermanModel<EndermanRenderState> model = getParentModel();
 		int overlay = OverlayTexture.NO_OVERLAY;
@@ -115,6 +116,7 @@ public class VoidlingModel extends RenderLayer<EndermanRenderState, EndermanMode
 
 		pose.pushPose();
 		model.head.translateAndRotate(pose);
+		Nudge.apart(pose);
 		nodes.submitModelPart(horns, pose, HORN, light, overlay, null);
 		nodes.submitModelPart(crown, pose, HORN, FULL, overlay, null);
 		nodes.order(1).submitModelPart(crown, pose, glow(age), FULL, overlay, null);
@@ -122,6 +124,7 @@ public class VoidlingModel extends RenderLayer<EndermanRenderState, EndermanMode
 
 		pose.pushPose();
 		model.body.translateAndRotate(pose);
+		Nudge.apart(pose);
 		nodes.submitModelPart(shoulders, pose, HORN, light, overlay, null);
 		nodes.submitModelPart(spine, pose, HORN, light, overlay, null);
 

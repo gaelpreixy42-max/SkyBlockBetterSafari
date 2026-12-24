@@ -77,6 +77,28 @@ public final class MobSounds {
 
 	private static String family(int kind) {
 		if (kind == VoidlingFlag.NONE) return null;
+		// The rare mobs take the voice closest to theirs.
+		if (kind >= VoidlingFlag.BEAST) {
+			return new String[] {"tarantula", "tarantula", "tarantula", "defender", "spectre", "revenant", "duke",
+				"duke", "bull", "defender", "oldwolf", "seer", "magmaboss", "defender", "magmaboss", "cube",
+				"emerald", "magmaboss"}[Math.min(kind - VoidlingFlag.BEAST, VoidlingFlag.BEASTS - 1)];
+		}
+		// A miniboss speaks as its boss does, only higher.
+		if (kind == VoidlingFlag.DEVOTEE) return "seraph";
+		kind = VoidlingFlag.base(kind);
+		if (kind == VoidlingFlag.RADICAL) return "radical";
+		if (kind == VoidlingFlag.MANIAC) return "maniac";
+		if (kind >= VoidlingFlag.MUSHROOM_BULL) return "bull";
+		if (kind >= VoidlingFlag.FLARE) return "flare";
+		if (kind == VoidlingFlag.MAGMA_BOSS) return "magmaboss";
+		if (kind == VoidlingFlag.PACK_CUBE) return "cube";
+		if (kind >= VoidlingFlag.KADA_KNIGHT) return "kada";
+		if (kind == VoidlingFlag.SPECTRE) return "spectre";
+		if (kind >= VoidlingFlag.BLADESOUL) return "bladesoul";
+		if (kind >= VoidlingFlag.ASHFANG) return "ashfang";
+		if (kind == VoidlingFlag.BARBARIAN_DUKE) return "duke";
+		if (kind == VoidlingFlag.MAGE_OUTLAW) return "outlaw";
+		if (kind == VoidlingFlag.OLD_WOLF) return "oldwolf";
 		if (kind >= VoidlingFlag.SEER) return "seer";
 		if (kind >= VoidlingFlag.DEFENDER) return "defender";
 		if (kind >= VoidlingFlag.MINER) return "miner";
@@ -98,6 +120,8 @@ public final class MobSounds {
 
 	/** The higher the tier of a boss, the deeper its voice. */
 	private static float pitch(int kind) {
+		if (kind >= VoidlingFlag.BEAST) return kind == VoidlingFlag.BEAST + 1 ? 1.4f : 0.8f;
+		if (kind >= VoidlingFlag.MINI) return 1.25f;
 		int[] firsts = {VoidlingFlag.SERAPH, VoidlingFlag.REVENANT, VoidlingFlag.TARANTULA, VoidlingFlag.DEMONLORD,
 			VoidlingFlag.SVEN, VoidlingFlag.BLOODFIEND, VoidlingFlag.GHOUL};
 		for (int i = 0; i < firsts.length - 1; i++) {

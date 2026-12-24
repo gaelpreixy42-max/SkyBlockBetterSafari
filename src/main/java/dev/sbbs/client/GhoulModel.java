@@ -74,6 +74,7 @@ public class GhoulModel extends RenderLayer<ZombieRenderState, ZombieModel<Zombi
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, ZombieRenderState state,
 			float yRot, float xRot) {
+		Nudge.start();
 		if (!(state instanceof VoidlingFlag flag) || state.isInvisible) return;
 		int kind = flag.sbbs$voidling() - VoidlingFlag.GHOUL + 1;
 		if (kind < 1 || kind > KINDS) return;
@@ -180,6 +181,7 @@ public class GhoulModel extends RenderLayer<ZombieRenderState, ZombieModel<Zombi
 			pose.translate(x / 16, y / 16, z / 16);
 			pose.mulPose(turn);
 			pose.scale(scale, scale, scale);
+			Nudge.apart(pose);
 			nodes.submitModelPart(part, pose, Glow.now(skin.solid), glow ? FULL : light, OverlayTexture.NO_OVERLAY, null);
 			if (glow) nodes.order(1).submitModelPart(part, pose, Glow.now(skin.glow), FULL, OverlayTexture.NO_OVERLAY, null);
 			pose.popPose();

@@ -1,28 +1,25 @@
 package dev.sbbs.client;
 
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
-import net.minecraft.world.phys.Vec3;
-
-import static dev.sbbs.client.WitherCloak.argb;
-import static dev.sbbs.client.WitherCloak.around;
 import static dev.sbbs.client.WitherCloak.easeOut;
 import static dev.sbbs.client.WitherCloak.mix;
 import static dev.sbbs.client.WitherCloak.noise;
 
-/** The deaths of the mobs that have a look of their own: one each, in its colours. */
+/**
+ * The deaths, drawn like the auras: a flash, a sigil opening under the mob, a wave along the ground,
+ * and then something of its own for each family, in its colours.
+ */
 final class CustomDeaths {
 
 	enum Style {
 		/** Not one of ours: the plain burst. */
-		BASIC(750),
-		EXTREMIST(700),
+		BASIC(850),
+		EXTREMIST(1100),
 		FANATIC(1600),
-		MAXOR(1500),
-		STORM(1400),
-		GOLDOR(1700),
+		MAXOR(1600),
+		STORM(1600),
+		GOLDOR(1800),
 		NECRON(2000),
-		SERAPH(1800),
+		SERAPH(1900),
 		REVENANT(1900),
 		TARANTULA(1800),
 		DEMONLORD(1900),
@@ -30,9 +27,16 @@ final class CustomDeaths {
 		BLOODFIEND(1900),
 		/** Short: ghouls die by the dozen. */
 		GHOUL(900),
-		ZEALOT(900),
-		CRIMSON(1000),
-		LAPIS(900);
+		ZEALOT(1000),
+		CRIMSON(1100),
+		LAPIS(1000),
+		OLD_WOLF(1200),
+		MINIBOSS(1700),
+		NETHER(1500),
+		RADICAL(1300),
+		MANIAC(1300),
+		SLAYER(1400),
+		BEAST(1700);
 
 		final long millis;
 
@@ -41,594 +45,807 @@ final class CustomDeaths {
 		}
 	}
 
-	private static final double TURN = Math.PI * 2;
+	private static final float TAU = (float) (Math.PI * 2);
 	private static final int[] TIER_COLOURS = {0x8F5CFF, 0x3FB0FF, 0xE03CF0, 0xFF2F5E};
+
+	/** One death at one moment: the brush, how far through it is, and how large the mob was. */
+	private record Fx(AuraBrush b, float t, float age, int seed, float height, float wide) {
+
+		float out(float from, float length) {
+			return (float) easeOut(Math.max(0, Math.min(1, (t - from) / length)));
+		}
+
+		float rand(int i, int which) {
+			return (float) Math.abs(noise(i, seed, which));
+		}
+
+		/** The blinding instant the mob gives way. */
+		void flash(int colour, float size) {
+			if (t >= 0.3f) return;
+			float left = 1 - t / 0.3f;
+			float y = height * 0.55f;
+			b.card("glow", 0, y, 0, size * (0.6f + t * 4), colour, left);
+			b.card("glow", 0, y, 0, size * (0.3f + t * 2), 0xFFFFFF, left);
+			b.card("spark", 0, y, 0, size * (0.8f + t * 5), size * (0.8f + t * 5), 0.4f, 0, 1, 0xFFFFFF, left);
+		}
+
+		/** A figure opening on the ground, turning, and a smaller one inside turning back. */
+		void sigil(String texture, float radius, int colour, int hot) {
+			float open = out(0, 0.3f);
+			float left = t < 0.65f ? 1 : (1 - t) / 0.35f;
+			b.flat("glow", 0.025f, radius * 1.3f * open, 0, colour, 0.55f * left);
+			b.flat(texture, 0.035f, radius * open, age * 0.04f + seed, colour, left);
+			b.flat(texture, 0.045f, radius * 0.55f * open, -age * 0.09f, hot, 0.8f * left);
+		}
+
+		/** A wave running out along the ground. */
+		void wave(float from, float radius, int colour) {
+			float s = (t - from) / 0.5f;
+			if (s <= 0 || s >= 1) return;
+			b.flat("ring", 0.06f + from * 0.02f, 0.2f + (float) easeOut(s) * radius, 0, colour, 1 - s);
+		}
+
+		/** Things flung every way from the body, falling back. */
+		void burst(String texture, int count, int colour, int hot, float reach, float lift, float size, float spin) {
+			for (int i = 0; i < count; i++) {
+				float a = i * 2.4f + seed;
+				float far = out(0, 1) * reach * (0.45f + 0.75f * rand(i, 1));
+				float y = height * (0.2f + 0.7f * rand(i, 2)) + lift * (float) Math.sin(t * 2.6f) * (0.4f + rand(i, 3)) - lift * t * t;
+				float half = size * (0.7f + 0.6f * rand(i, 4));
+				b.card(texture, (float) Math.cos(a) * far, Math.max(0.08f, y), (float) Math.sin(a) * far, half, half,
+					spin == 0 ? 0 : age * spin * (i % 2 == 0 ? 1 : -1) + i, 0, 1, i % 3 == 0 ? hot : colour, Math.min(1, (1 - t) * 1.6f));
+			}
+		}
+
+		/** Things leaving the ground and climbing. */
+		void rise(String texture, int count, int colour, int hot, float radius, float high, float halfWide, float halfTall) {
+			for (int i = 0; i < count; i++) {
+				float s = (t * 1.5f - rand(i, 5) * 0.5f);
+				if (s <= 0 || s >= 1) continue;
+				float a = i * 2.4f + seed + s * 2;
+				float far = radius * (0.25f + 0.75f * rand(i, 6));
+				b.card(texture, (float) Math.cos(a) * far, 0.1f + s * high, (float) Math.sin(a) * far, halfWide, halfTall, 0, 0, 1,
+					i % 3 == 0 ? hot : colour, (float) Math.sin(s * Math.PI));
+			}
+		}
+
+		/** Bands of light winding up out of the ground. */
+		void helix(int strands, int colour, int hot, float radius, float high, float thick) {
+			float head = out(0.05f, 0.85f);
+			float left = t < 0.7f ? 1 : (1 - t) / 0.3f;
+			for (int strand = 0; strand < strands; strand++) {
+				float[] before = null;
+				float x = 0, y = 0, z = 0;
+				for (int i = 0; i <= 18; i++) {
+					float s = head - i * 0.03f;
+					if (s < 0) break;
+					float a = strand * TAU / strands + s * 9 + seed;
+					float r = radius * (1 - s * 0.7f);
+					float[] here = {(float) Math.cos(a) * r, 0.1f + s * high, (float) Math.sin(a) * r,
+						thick * (1 - i / 19f), left * (1 - i / 19f)};
+					if (before != null) b.strip(before, here, colour, hot, 1);
+					else {
+						x = here[0];
+						y = here[1];
+						z = here[2];
+					}
+					before = here;
+				}
+				b.card("glow", x, y, z, thick * 2.2f, colour, left);
+				b.card("spark", x, y, z, thick * 1.8f, thick * 1.8f, age * 0.2f, 0, 1, hot, left);
+			}
+		}
+
+		/** A column of light standing where it fell. */
+		void pillar(int colour, int hot, float halfWide, float high) {
+			float up = out(0, 0.25f);
+			float left = t < 0.5f ? 1 : (1 - t) / 0.5f;
+			float wide = halfWide * (1 - t * 0.6f);
+			float half = high * up / 2;
+			b.card("pillar", 0, half, 0, wide, half, 0, 0, 1, colour, left);
+			b.card("pillar", 0, half, 0, wide * 0.4f, half, 0, 0, 1, hot, left);
+		}
+
+		/** A globe of light swelling from the body and thinning away. */
+		void nova(float from, float height, float radius, int colour, int hot) {
+			float s = (t - from) / (1 - from);
+			if (s <= 0 || s >= 1) return;
+			float grown = 0.2f + (float) easeOut(s) * radius;
+			b.card("glow", 0, height, 0, grown * 1.25f, colour, (1 - s) * 0.9f);
+			b.card("ring", 0, height, 0, grown, colour, 1 - s);
+			b.card("ring", 0, height, 0, grown * 0.7f, hot, (1 - s) * 0.8f);
+			for (int i = 0; i < 20; i++) {
+				float a = i * 2.4f + seed;
+				float up = (float) noise(i, seed, 7);
+				float flat = (float) Math.sqrt(Math.max(0, 1 - up * up));
+				float dx = (float) Math.cos(a) * flat, dz = (float) Math.sin(a) * flat;
+				b.streak(dx * grown * 0.6f, height + up * grown * 0.6f, dz * grown * 0.6f, dx * grown * 1.15f,
+					height + up * grown * 1.15f, dz * grown * 1.15f, 0.01f, 0.09f * (1 - s), colour, hot, 0, 1 - s);
+			}
+		}
+
+		/** A forked line of lightning between two points. */
+		void bolt(float ax, float ay, float az, float bx, float by, float bz, float jag, int which, int colour, int hot,
+				float thick, float alpha) {
+			int beat = (int) (age / 2);
+			float px = ax, py = ay, pz = az;
+			for (int i = 1; i <= 8; i++) {
+				float s = i / 8f;
+				float shake = i < 8 ? jag : 0;
+				float x = ax + (bx - ax) * s + (float) noise(which, beat, i) * shake;
+				float y = ay + (by - ay) * s + (float) noise(which, beat, i + 20) * shake * 0.4f;
+				float z = az + (bz - az) * s + (float) noise(which, beat, i + 40) * shake;
+				b.streak(px, py, pz, x, y, z, thick, thick, colour, hot, alpha, alpha);
+				px = x;
+				py = y;
+				pz = z;
+			}
+			b.card("glow", bx, by, bz, thick * 4, colour, alpha);
+		}
+
+		/** A cut through the air. */
+		void slash(float from, float x, float y, float z, float length, float roll, int colour) {
+			float s = (t - from) / 0.28f;
+			if (s <= 0 || s >= 1) return;
+			float grown = (float) easeOut(Math.min(1, s * 3));
+			b.card("claw", x, y, z, length * 0.28f * (1 - s * 0.5f), length * grown, roll, 0, 1, colour, 1 - s);
+			b.card("claw", x, y, z, length * 0.1f, length * grown, roll, 0, 1, 0xFFFFFF, 1 - s);
+		}
+	}
 
 	private CustomDeaths() {
 	}
 
+	/** The death of a mob with no look of its own, in the player's two accent colours. */
+	static void plain(AuraBrush brush, float height, float width, float t, int seed, int first, int second) {
+		Fx f = new Fx(brush, t, t * Style.BASIC.millis / 50f, seed, height, width);
+		f.flash(mix(first, 0xFFFFFF, 0.3), 0.3f + width * 0.3f);
+		f.sigil("runes", 0.45f + width * 0.6f, first, second);
+		f.wave(0.05f, 1 + width, second);
+		f.burst("spark", 14, first, second, 1.1f + height * 0.3f, 0.9f, 0.13f, 0.1f);
+		f.rise("wisp", 3, second, first, width * 0.3f, height + 0.8f, 0.14f, 0.34f);
+	}
+
 	/** @param t how far through, from 0 to 1 */
-	static void draw(Style style, int tier, Vec3 feet, double height, double t, int seed) {
+	static void draw(Style style, int tier, AuraBrush brush, float height, float width, float t, int seed) {
+		Fx f = new Fx(brush, t, t * style.millis / 50f, seed, height, width);
 		switch (style) {
-			case EXTREMIST -> VoidlingAura.implode(feet, t);
-			case FANATIC -> ritual(feet, height, t);
-			case MAXOR -> shatter(feet, height, t, seed);
-			case STORM -> thunder(feet, height, t, seed);
-			case GOLDOR -> swords(feet, t);
-			case NECRON -> supernova(feet, height, t, seed);
-			case SERAPH -> ascension(feet, tier, t, seed);
-			case REVENANT -> grave(feet, tier, t, seed);
-			case TARANTULA -> web(feet, tier, t, seed);
-			case DEMONLORD -> hellgate(feet, tier, t, seed);
-			case SVEN -> howl(feet, tier, t, seed);
-			case BLOODFIEND -> bats(feet, tier, t, seed);
-			case GHOUL -> ghoul(feet, tier, t, seed);
-			case ZEALOT -> portal(feet, tier, t, seed);
-			case CRIMSON -> eruption(feet, tier, t, seed);
-			case LAPIS -> shatter(feet, tier, t, seed);
+			case EXTREMIST -> implosion(f);
+			case FANATIC -> ritual(f);
+			case MAXOR -> crystals(f);
+			case STORM -> thunder(f);
+			case GOLDOR -> swords(f);
+			case NECRON -> supernova(f);
+			case SERAPH -> ascension(f, tier);
+			case REVENANT -> grave(f, tier);
+			case TARANTULA -> web(f, tier);
+			case DEMONLORD -> hellgate(f, tier);
+			case SVEN -> howl(f, tier);
+			case BLOODFIEND -> bats(f, tier);
+			case GHOUL -> ghoul(f, tier);
+			case ZEALOT -> portal(f, tier);
+			case CRIMSON -> eruption(f, tier);
+			case LAPIS -> splinters(f, tier);
+			case OLD_WOLF -> lastHowl(f);
+			case MINIBOSS -> fallen(f, tier);
+			case NETHER -> nether(f, tier);
+			case RADICAL -> discharge(f);
+			case MANIAC -> frenzy(f);
+			case SLAYER -> slain(f, tier);
+			case BEAST -> felled(f, tier);
 			case BASIC -> {
 			}
 		}
 	}
 
-	/** The Fanatic: a last ritual. A rune circle, a column of red light, its stones spiralling away. */
-	private static void ritual(Vec3 feet, double height, double t) {
-		int red = 0xFF488C;
-		double fade = t < 0.75 ? 1 : (1 - t) / 0.25;
-		double grow = easeOut(t * 3);
-		circle(feet, 2.0 * grow, 0.05, argb(fade, red), 4f);
-		circle(feet, 1.4 * grow, 0.05, argb(fade, 0xBE185D), 2f);
-		for (int i = 0; i < 5; i++) {
-			// A five-pointed star, drawn point to every other point.
-			double from = t * 2 + i * TURN / 5;
-			Gizmos.line(around(feet, from, 1.4 * grow, 0.06), around(feet, from + 2 * TURN / 5, 1.4 * grow, 0.06),
-				argb(fade, red), 2.5f);
+	/** The Extremist: the void draws everything back into one point, then lets it go. */
+	private static void implosion(Fx f) {
+		int violet = 0x9B30FF, pale = 0xF0C8FF;
+		f.sigil("star", 1.8f, violet, pale);
+		float y = 1.6f;
+		if (f.t < 0.45f) {
+			float in = f.t / 0.45f;
+			for (int i = 0; i < 26; i++) {
+				float a = i * 2.4f, up = (float) noise(i, f.seed, 1);
+				float flat = (float) Math.sqrt(Math.max(0, 1 - up * up));
+				float far = 3 * (1 - in * in) + 0.1f;
+				float dx = (float) Math.cos(a) * flat, dz = (float) Math.sin(a) * flat;
+				f.b.streak(dx * far, y + up * far, dz * far, dx * (far + 0.7f), y + up * (far + 0.7f), dz * (far + 0.7f),
+					0.07f, 0.01f, violet, pale, in, 0);
+			}
+			f.b.card("glow", 0, y, 0, 0.3f + in * 0.9f, violet, in);
+			f.b.card("swirl", 0, y, 0, 1.6f * (1 - in) + 0.3f, 1.6f * (1 - in) + 0.3f, f.age * 0.5f, 0, 1, pale, in);
 		}
-		for (int i = 0; i < 10; i++) {
-			double a = i * TURN / 10 - t * 3;
-			double tall = easeOut(t * 1.6) * (5 + (i % 3));
-			Gizmos.line(around(feet, a, 0.55 * fade, 0), around(feet, a, 0.15, tall), argb(fade * 0.7, red), 3f);
-		}
-		for (int i = 0; i < 8; i++) {
-			double a = i * TURN / 8 + t * 9;
-			Vec3 at = around(feet, a, 1.3 * (1 - t), height * 0.5 + t * 4);
-			diamond(at, a, 0.3 * fade, red, fade);
-		}
+		f.nova(0.45f, y, 3.2f, violet, pale);
+		f.wave(0.45f, 4, violet);
+		if (f.t > 0.45f) f.burst("shard", 20, violet, pale, 2.8f, 1.4f, 0.16f, 0.15f);
 	}
 
-	/** Maxor: the energy crystals break apart and rain down, inside a cage that bursts open. */
-	private static void shatter(Vec3 feet, double height, double t, int seed) {
-		int violet = 0xC04BFF;
-		Vec3 heart = feet.add(0, height * 0.55, 0);
-		double fade = 1 - t;
-		double size = 0.6 + easeOut(t) * 4;
-		Vec3[] sides = new Vec3[4];
+	/** The Fanatic: a last ritual. A rune circle, a column of red light, its stones spiralling away. */
+	private static void ritual(Fx f) {
+		int red = 0xFF2870, pale = 0xFFB0D0;
+		f.flash(red, 1);
+		f.sigil("star", 2.2f, red, pale);
+		f.wave(0.05f, 3.5f, red);
+		f.pillar(red, pale, 0.8f, 7);
+		f.helix(4, red, pale, 1.5f, 4.5f, 0.11f);
+		f.burst("shard", 10, red, pale, 2.2f, 2.5f, 0.2f, 0.2f);
+		f.rise("spark", 18, red, pale, 1.8f, 4, 0.12f, 0.12f);
+	}
+
+	/** Maxor: its energy crystals break apart and rain down, inside a cage that bursts open. */
+	private static void crystals(Fx f) {
+		int violet = 0xB040FF, pale = 0xF3D6FF;
+		f.flash(violet, 2);
+		f.sigil("star", 3.6f, violet, pale);
+		f.wave(0, 6, violet);
+		f.wave(0.18f, 4.5f, pale);
+		float y = f.height * 0.55f, size = 0.6f + f.out(0, 0.8f) * 3.5f;
+		float left = 1 - f.t;
 		for (int k = 0; k < 4; k++) {
-			sides[k] = around(heart, t * 4 + k * TURN / 4, size, 0);
+			float a = f.age * 0.12f + k * TAU / 4, next = a + TAU / 4;
+			float x = (float) Math.cos(a) * size, z = (float) Math.sin(a) * size;
+			f.b.streak(x, y, z, 0, y + size, 0, 0.09f, 0.03f, violet, pale, left, left);
+			f.b.streak(x, y, z, 0, y - size, 0, 0.09f, 0.03f, violet, pale, left, left);
+			f.b.streak(x, y, z, (float) Math.cos(next) * size, y, (float) Math.sin(next) * size, 0.06f, 0.06f, violet, pale, left, left);
+			f.b.card("shard", x, y, z, 0.22f, 0.45f, 0, 0, 1, pale, left);
 		}
-		Vec3 top = heart.add(0, size, 0);
-		Vec3 bottom = heart.add(0, -size, 0);
-		for (int k = 0; k < 4; k++) {
-			Gizmos.line(top, sides[k], argb(fade, violet), 3f);
-			Gizmos.line(bottom, sides[k], argb(fade, violet), 3f);
-			Gizmos.line(sides[k], sides[(k + 1) % 4], argb(fade, 0xF3D6FF), 2f);
-		}
-		for (int i = 0; i < 22; i++) {
-			double up = noise(i, seed, 1);
-			double flat = Math.sqrt(Math.max(0, 1 - up * up));
-			double a = i * 2.4;
-			double far = easeOut(t) * (2.5 + 2 * Math.abs(noise(i, seed, 2)));
-			Vec3 at = heart.add(Math.cos(a) * flat * far, up * far - 3.5 * t * t, Math.sin(a) * flat * far);
-			if (at.y < feet.y) at = new Vec3(at.x, feet.y + 0.05, at.z);
-			diamond(at, a + t * 12, 0.28 * fade + 0.06, mix(violet, 0xFFFFFF, i % 3 * 0.25), fade);
-		}
+		f.burst("shard", 34, violet, pale, 4, 2.6f, 0.24f, 0.18f);
+		f.nova(0.1f, y, 3, violet, pale);
+		f.rise("spark", 20, violet, pale, 2.6f, 5, 0.14f, 0.14f);
 	}
 
 	/** Storm: its own lightning comes down on it, and runs out along the ground. */
-	private static void thunder(Vec3 feet, double height, double t, int seed) {
-		int blue = 0x57C8FF;
-		int gold = 0xFFF27A;
-		double fade = t < 0.6 ? 1 : (1 - t) / 0.4;
-		long beat = (long) (t * 22);
-		// Three strikes, one after another.
-		for (int strike = 0; strike < 3; strike++) {
-			double since = t - strike * 0.22;
-			if (since < 0 || since > 0.2) continue;
-			Vec3 to = around(feet, strike * 2.3 + seed, strike * 0.7, 0);
-			bolt(to.add(noise(strike, seed, 3), 12, noise(strike, seed, 4)), to, 10, 0.55, strike, beat,
-				argb(1 - since * 3, strike == 1 ? gold : blue), 7f);
+	private static void thunder(Fx f) {
+		int blue = 0x28B4FF, white = 0xF0FCFF, gold = 0xFFE860;
+		f.flash(blue, 2);
+		f.sigil("swirl", 4, blue, white);
+		f.wave(0, 6, blue);
+		for (int strike = 0; strike < 4; strike++) {
+			float since = f.t - strike * 0.18f;
+			if (since < 0 || since > 0.22f) continue;
+			float a = strike * 2.3f + f.seed, far = strike * 0.8f;
+			float x = (float) Math.cos(a) * far, z = (float) Math.sin(a) * far;
+			float alpha = 1 - since / 0.22f;
+			f.bolt(x + (float) noise(strike, f.seed, 3), 12, z + (float) noise(strike, f.seed, 4), x, 0.05f, z, 0.6f, strike,
+				strike % 2 == 1 ? gold : blue, white, 0.14f, alpha);
+			f.b.flat("glow", x, 0.07f, z, 1.6f, 0, white, alpha);
 		}
+		float left = f.t < 0.55f ? 1 : (1 - f.t) / 0.45f;
 		for (int i = 0; i < 9; i++) {
-			double a = i * TURN / 9 + noise(i, seed, 5);
-			double reach = easeOut(t) * (3 + Math.abs(noise(i, seed, 6)) * 2);
-			bolt(feet.add(0, 0.1, 0), around(feet, a, reach, 0.1), 6, 0.3, i + 7, beat,
-				argb(fade, i % 3 == 0 ? gold : blue), 2.5f);
+			float a = i * TAU / 9 + (float) noise(i, f.seed, 5);
+			float reach = f.out(0, 0.6f) * (3 + 2 * f.rand(i, 6));
+			f.bolt(0, 0.1f, 0, (float) Math.cos(a) * reach, 0.1f, (float) Math.sin(a) * reach, 0.35f, i + 7,
+				i % 3 == 0 ? gold : blue, white, 0.04f, left);
 		}
-		for (int i = 0; i < 6; i++) {
-			Vec3 from = feet.add(noise(i, beat, 8) * 1.2, height * 0.5 + noise(i, beat, 9) * 1.5, noise(i, beat, 10) * 1.2);
-			bolt(from, from.add(noise(i, beat, 11), noise(i, beat, 12), noise(i, beat, 13)), 4, 0.2, i, beat,
-				argb(fade, 0xFFFFFF), 2f);
-		}
-		circle(feet, 0.4 + easeOut(t) * 4.5, 0.08, argb(1 - t, blue), (float) (1 + 6 * (1 - t)));
+		f.burst("spark", 26, blue, white, 3.2f, 2, 0.17f, 0.3f);
+		f.nova(0.5f, f.height * 0.5f, 3, blue, white);
 	}
 
 	/** Goldor: golden swords drop from above and plant themselves round it, then a wave goes out. */
-	private static void swords(Vec3 feet, double t) {
-		int gold = 0xFFC928;
-		double fade = t < 0.8 ? 1 : (1 - t) / 0.2;
+	private static void swords(Fx f) {
+		int gold = 0xFFB818, pale = 0xFFF4B8;
+		f.sigil("sun", 3.4f, gold, pale);
+		float left = f.t < 0.8f ? 1 : (1 - f.t) / 0.2f;
 		for (int i = 0; i < 6; i++) {
-			double a = i * TURN / 6;
-			double fall = Math.max(0, Math.min(1, (t - i * 0.05) / 0.25));
-			double y = 7 * (1 - fall * fall);
-			Vec3 tip = around(feet, a, 2.2, y);
-			Vec3 guard = tip.add(0, 1.7, 0);
-			Vec3 pommel = tip.add(0, 2.3, 0);
-			Vec3 side = new Vec3(-Math.sin(a) * 0.45, 0, Math.cos(a) * 0.45);
-			Gizmos.rect(tip, guard.add(side.scale(0.35)), guard, guard.subtract(side.scale(0.35)),
-				GizmoStyle.fill(argb(fade * 0.75, gold)));
-			Gizmos.line(tip, guard, argb(fade, 0xFFF4C0), 3f);
-			Gizmos.line(guard.add(side), guard.subtract(side), argb(fade, gold), 5f);
-			Gizmos.line(guard, pommel, argb(fade, 0x8A6414), 4f);
-			if (fall >= 1) {
-				double hit = Math.min(1, (t - i * 0.05 - 0.25) / 0.3);
-				circle(around(feet, a, 2.2, 0), 0.2 + hit, 0.05, argb((1 - hit) * fade, gold), 3f);
+			float a = i * TAU / 6;
+			float fall = Math.max(0, Math.min(1, (f.t - i * 0.05f) / 0.25f));
+			float y = 7 * (1 - fall * fall) + 1.05f;
+			float x = (float) Math.cos(a) * 2.2f, z = (float) Math.sin(a) * 2.2f;
+			f.b.card("glow", x, y, z, 0.55f, 1.4f, 0, 0, 1, gold, 0.55f * left);
+			f.b.card("sword", x, y, z, 0.42f, 1.15f, 0, 0, 1, gold, left);
+			f.b.card("sword", x, y, z, 0.3f, 1.05f, 0, 0, 1, pale, 0.6f * left);
+			if (fall < 1) f.b.streak(x, y + 1, z, x, y + 3, z, 0.12f, 0.01f, gold, pale, left, 0);
+			else {
+				float hit = Math.min(1, (f.t - i * 0.05f - 0.25f) / 0.3f);
+				f.b.flat("ring", x, 0.07f, z, 0.2f + hit * 1.3f, 0, pale, (1 - hit) * left);
 			}
 		}
-		if (t > 0.55) {
-			double out = easeOut((t - 0.55) / 0.45);
-			circle(feet, 2.2 + out * 3.5, 0.1, argb(1 - out, gold), (float) (1 + 8 * (1 - out)));
-			circle(feet, 2.2 * (1 - out), 0.1 + out * 3, argb(1 - out, 0xFFF4C0), 4f);
-			for (int i = 0; i < 18; i++) {
-				Vec3 at = around(feet, i * TURN / 18, 0.4 + (i % 4) * 0.35, out * (2 + i % 5));
-				Gizmos.line(at, at.add(0, 0.35, 0), argb(1 - out, gold), 3f);
-			}
+		f.wave(0.55f, 6.5f, gold);
+		if (f.t > 0.5f) {
+			f.pillar(gold, pale, 0.9f, 7);
+			f.burst("spark", 30, gold, pale, 3.5f, 2.5f, 0.17f, 0);
 		}
+		f.helix(2, gold, pale, 2, 4, 0.12f);
 	}
 
 	/** Necron: everything is drawn into a red star that then blows apart. */
-	private static void supernova(Vec3 feet, double height, double t, int seed) {
-		int red = 0xFF2A2A;
-		int ember = 0xFFC0A0;
-		Vec3 heart = feet.add(0, height * 0.55, 0);
-		if (t < 0.4) {
-			double in = t / 0.4;
-			double radius = 3.2 * (1 - in * in) + 0.15;
-			sphere(heart, radius, t * 9, argb(0.4 + in * 0.6, red), 2.5f);
+	private static void supernova(Fx f) {
+		int red = 0xE01C10, fire = 0xFFA040;
+		float y = f.height * 0.55f;
+		f.sigil("cracks", 4.5f, red, fire);
+		if (f.t < 0.4f) {
+			float in = f.t / 0.4f, radius = 3.2f * (1 - in * in) + 0.3f;
+			f.b.card("glow", 0, y, 0, 0.5f + in, red, in);
+			f.b.card("ring", 0, y, 0, radius, red, 0.4f + 0.6f * in);
+			f.b.card("swirl", 0, y, 0, radius, radius, f.age * 0.6f, 0, 1, fire, in);
 			for (int i = 0; i < 30; i++) {
-				double y = noise(i, seed, 1);
-				double flat = Math.sqrt(Math.max(0, 1 - y * y));
-				Vec3 way = new Vec3(Math.cos(i * 2.4) * flat, y, Math.sin(i * 2.4) * flat);
-				double far = 4.5 * (1 - in);
-				Gizmos.line(heart.add(way.scale(far + 0.6)), heart.add(way.scale(far)), argb(in, ember), 3f);
+				float a = i * 2.4f, up = (float) noise(i, f.seed, 1);
+				float flat = (float) Math.sqrt(Math.max(0, 1 - up * up));
+				float far = 4.5f * (1 - in);
+				float dx = (float) Math.cos(a) * flat, dz = (float) Math.sin(a) * flat;
+				f.b.streak(dx * far, y + up * far, dz * far, dx * (far + 0.8f), y + up * (far + 0.8f), dz * (far + 0.8f),
+					0.06f, 0.01f, red, fire, in, 0);
 			}
 			return;
 		}
-		double out = easeOut((t - 0.4) / 0.6);
-		double fade = 1 - (t - 0.4) / 0.6;
-		sphere(heart, 0.3 + out * 5, t * 3, argb(fade, mix(ember, red, out)), (float) (1 + 6 * fade));
-		circle(feet, 0.3 + out * 6, 0.08, argb(fade, red), (float) (1 + 9 * fade));
-		for (int i = 0; i < 8; i++) {
-			double a = i * TURN / 8 + t * 2;
-			Gizmos.line(around(feet, a, 0.6 * fade, 0), around(feet, a + 0.6, 0.25 * fade, 7 * out), argb(fade, red), 5f);
-		}
-		for (int i = 0; i < 26; i++) {
-			double a = i * 2.4 + seed;
-			double far = out * (1 + 3 * Math.abs(noise(i, seed, 2)));
-			Vec3 at = heart.add(Math.cos(a) * far, noise(i, seed, 3) * 2 * out - 2.5 * out * out, Math.sin(a) * far);
-			Gizmos.line(at, at.add(0, 0.22, 0), argb(fade, i % 3 == 0 ? ember : red), 4f);
+		f.nova(0.4f, y, 5.5f, red, fire);
+		f.wave(0.4f, 7, red);
+		f.wave(0.52f, 5, fire);
+		f.pillar(red, fire, 1.2f, 9);
+		f.burst("glow", 36, red, fire, 4.5f, 2.5f, 0.16f, 0);
+		f.burst("smoke", 14, 0x301018, 0x501820, 3, 1.5f, 0.5f, 0.05f);
+		for (int i = 0; i < 12; i++) {
+			float a = i * TAU / 12 + f.seed, far = f.out(0.4f, 0.5f) * (1.5f + 2 * f.rand(i, 2));
+			float high = f.wide * 0.5f * (1 - f.t) + 0.3f;
+			int frame = ((int) (f.age / 2) + i) % 4;
+			f.b.card("flame", (float) Math.cos(a) * far, high, (float) Math.sin(a) * far, high * 0.45f, high, 0, frame / 4f,
+				(frame + 1) / 4f, i % 2 == 0 ? red : fire, (1 - f.t) * 1.5f);
 		}
 	}
 
 	/** The Seraph: its wings open as light and rise with its halo, leaving feathers behind. */
-	private static void ascension(Vec3 feet, int tier, double t, int seed) {
+	private static void ascension(Fx f, int tier) {
 		int colour = TIER_COLOURS[Math.max(1, Math.min(4, tier)) - 1];
 		int light = mix(colour, 0xFFFFFF, 0.65);
-		double fade = t < 0.6 ? 1 : (1 - t) / 0.4;
-		double open = easeOut(t * 2.5);
-		double rise = t * t * 4;
-		Vec3 root = feet.add(0, 2 + rise, 0);
+		f.flash(colour, 1.4f);
+		f.sigil("star", 1.6f + tier * 0.4f, colour, light);
+		f.wave(0.05f, 2 + tier * 0.6f, colour);
+		float left = f.t < 0.6f ? 1 : (1 - f.t) / 0.4f;
+		float open = f.out(0, 0.4f), rise = f.t * f.t * 4;
+		float y = 2 + rise;
+		float beat = (float) Math.sin(f.age * 0.5f) * 0.12f;
 		for (int wing = 0; wing < Math.max(1, tier - 1); wing++) {
+			float size = (1 + tier * 0.14f - wing * 0.2f) * open;
 			for (int side = -1; side <= 1; side += 2) {
-				for (int i = 0; i < 7; i++) {
-					double lift = 0.9 - wing * 0.65 - i * 0.2 + Math.sin(t * 14 - wing) * 0.15;
-					double length = (2.4 - i * 0.22) * (0.7 + tier * 0.12) * open;
-					Vec3 end = root.add(side * Math.cos(lift) * length, Math.sin(lift) * length, 0);
-					Gizmos.line(root, end, argb(fade * 0.9, i % 2 == 0 ? light : colour), 4f);
-				}
+				float roll = side * (beat - wing * 0.55f);
+				float x = side * f.b.rx * size * 1.05f, z = side * f.b.rz * size * 1.05f;
+				f.b.card("wing", x, y - wing * 0.35f, z, side * size, size, roll, 0, 1, colour, left);
+				f.b.card("wing", x, y - wing * 0.35f, z, side * size * 0.8f, size * 0.8f, roll, 0, 1, light, left * 0.55f);
 			}
 		}
-		circle(root, 0.5, 1.3 + rise * 0.3, argb(fade, light), 5f);
-		if (tier >= 4) circle(root, 0.85, 1.55 + rise * 0.45, argb(fade, colour), 3f);
-		for (int i = 0; i < 8 + tier * 5; i++) {
+		f.b.card("glow", 0, y, 0, 0.9f, colour, left);
+		f.b.flat("ring", y + 1.1f, 0.55f + rise * 0.05f, 0, light, left);
+		if (tier >= 4) f.b.flat("runes", y + 1.4f, 0.9f, f.age * 0.1f, colour, left);
+		for (int i = 0; i < 8 + tier * 6; i++) {
 			// Feathers drifting down, swaying as they go.
-			double start = feet.y + 1.2 + Math.abs(noise(i, seed, 1)) * 2.5;
-			double y = Math.max(feet.y + 0.06, start - t * (1.5 + Math.abs(noise(i, seed, 2)) * 2));
-			double a = i * 2.4 + Math.sin(t * 6 + i) * 0.3;
-			double r = 0.4 + Math.abs(noise(i, seed, 3)) * 2 * easeOut(t);
-			Vec3 at = new Vec3(feet.x + Math.cos(a) * r, y, feet.z + Math.sin(a) * r);
-			Gizmos.line(at, at.add(Math.sin(t * 9 + i) * 0.18, 0.1, Math.cos(t * 9 + i) * 0.18),
-				argb(1 - t, i % 3 == 0 ? light : colour), 3f);
+			float start = 1.2f + 2.5f * f.rand(i, 1);
+			float high = Math.max(0.1f, start - f.t * (1.5f + 2 * f.rand(i, 2)));
+			float a = i * 2.4f + (float) Math.sin(f.age * 0.2f + i) * 0.3f;
+			float r = 0.4f + 2.2f * f.rand(i, 3) * f.out(0, 1);
+			f.b.card("feather", (float) Math.cos(a) * r, high, (float) Math.sin(a) * r, 0.1f, 0.2f,
+				(float) Math.sin(f.age * 0.3f + i) * 0.9f, 0, 1, i % 3 == 0 ? light : colour, (1 - f.t) * 1.5f);
 		}
-		circle(feet, 0.3 + easeOut(t) * (1.5 + tier * 0.6), 0.06, argb(1 - t, colour), 4f);
-		if (tier >= 4) {
-			Gizmos.line(feet, feet.add(0, 12 * open, 0), argb(fade * 0.8, light), (float) (10 * fade));
-		}
+		if (tier >= 4) f.pillar(colour, light, 0.9f, 13);
+		f.helix(2, colour, light, 1.4f, 4 + tier * 0.5f, 0.1f);
 	}
 
 	/** The Revenant: the grave takes it back. Hands of bone come up, a stone rises, its soul leaves. */
-	private static void grave(Vec3 feet, int tier, double t, int seed) {
-		int[] colours = {0x7CFC5A, 0xC8FF3C, 0xFFB020, 0xFF3030, 0xFF6A00};
+	private static void grave(Fx f, int tier) {
+		int[] colours = {0x58E838, 0xA8F020, 0xFFA010, 0xFF2020, 0xFF6000};
 		int colour = colours[Math.max(1, Math.min(5, tier)) - 1];
-		int bone = 0xD2CBAC;
-		double fade = t < 0.7 ? 1 : (1 - t) / 0.3;
-		// The ground splits.
-		for (int i = 0; i < 7; i++) {
-			double a = i * TURN / 7 + noise(i, seed, 1) * 0.4;
-			bolt(feet.add(0, 0.05, 0), around(feet, a, easeOut(t * 3) * (1.6 + tier * 0.25), 0.05), 5, 0.18, i, seed,
-				argb(fade, colour), 4f);
-		}
-		// Hands of bone reach up, and go back down with it.
-		double reach = Math.sin(Math.min(1, t * 1.15) * Math.PI);
+		int bone = 0xE0D8B8, pale = mix(colour, 0xFFFFFF, 0.55);
+		f.flash(colour, 1.2f);
+		f.sigil("cracks", 1.9f + tier * 0.3f, colour, pale);
+		float left = f.t < 0.7f ? 1 : (1 - f.t) / 0.3f;
+		float reach = (float) Math.sin(Math.min(1, f.t * 1.15f) * Math.PI);
 		for (int hand = 0; hand < 3 + tier; hand++) {
-			double a = hand * TURN / (3 + tier) + seed;
-			Vec3 base = around(feet, a, 1.1, 0);
-			Vec3 wrist = around(feet, a, 0.75, reach * 1.1);
-			Gizmos.line(base, wrist, argb(fade, bone), 6f);
-			for (int finger = -1; finger <= 1; finger++) {
-				Vec3 knuckle = around(feet, a + finger * 0.2, 0.55, reach * 1.45);
-				Gizmos.line(wrist, knuckle, argb(fade, bone), 3f);
-				Gizmos.line(knuckle, around(feet, a + finger * 0.2, 0.3, reach * 1.3), argb(fade, bone), 2f);
-			}
+			float a = hand * TAU / (3 + tier) + f.seed;
+			float x = (float) Math.cos(a) * 1.15f, z = (float) Math.sin(a) * 1.15f;
+			float high = 0.65f * reach;
+			if (high < 0.04f) continue;
+			f.b.card("hand", x, high, z, hand % 2 == 0 ? 0.32f : -0.32f, high, (float) Math.sin(f.age * 0.4f + hand) * 0.15f, 0, 1,
+				bone, left);
+			f.b.flat("glow", x, 0.06f, z, 0.55f, 0, colour, left * reach);
 		}
-		// A gravestone rises behind.
-		double up = easeOut(Math.max(0, t - 0.2) * 2.5) * 1.9;
-		if (up > 0.05) {
-			Vec3 a = feet.add(-0.65, 0, 0.9);
-			Vec3 b = feet.add(0.65, 0, 0.9);
-			Vec3 c = feet.add(0.65, up, 0.9);
-			Vec3 d = feet.add(-0.65, up, 0.9);
-			Gizmos.rect(a, b, c, d, GizmoStyle.fill(argb(fade * 0.85, 0x44403C)));
-			Vec3 peak = feet.add(0, up + 0.35, 0.9);
-			Gizmos.line(a, d, argb(fade, bone), 3f);
-			Gizmos.line(d, peak, argb(fade, bone), 3f);
-			Gizmos.line(peak, c, argb(fade, bone), 3f);
-			Gizmos.line(c, b, argb(fade, bone), 3f);
-			Gizmos.line(feet.add(0, up * 0.3, 0.88), feet.add(0, up * 0.85, 0.88), argb(fade, colour), 5f);
-			Gizmos.line(feet.add(-0.3, up * 0.68, 0.88), feet.add(0.3, up * 0.68, 0.88), argb(fade, colour), 5f);
+		float up = f.out(0.2f, 0.4f) * 0.95f;
+		if (up > 0.04f) {
+			f.b.card("glow", 0, up, 1, 1.3f, colour, left * 0.6f);
+			f.b.card("grave", 0, up, 1, 0.95f, up, 0, 0, 1, pale, left);
 		}
-		// The soul leaves, winding upwards.
-		for (int strand = 0; strand < 3; strand++) {
-			Vec3 last = null;
-			for (int i = 0; i <= 16; i++) {
-				double s = easeOut(t) - i * 0.035;
-				if (s < 0) break;
-				Vec3 at = around(feet, s * 9 + strand * TURN / 3, 0.45 * (1 - s) + 0.06, 0.8 + s * (3 + tier * 0.4));
-				if (last != null) Gizmos.line(last, at, argb(fade * (1 - i / 17.0), mix(colour, 0xFFFFFF, 0.4)), 4f);
-				last = at;
-			}
-		}
-		// The Atoned Horror goes with a blast of its own fire.
-		if (tier >= 5 && t > 0.5) {
-			double out = easeOut((t - 0.5) / 0.5);
-			sphere(feet.add(0, 1, 0), 0.3 + out * 4, t * 4, argb(1 - out, colour), (float) (1 + 6 * (1 - out)));
-			circle(feet, out * 6, 0.1, argb(1 - out, 0xFFF0A0), (float) (1 + 8 * (1 - out)));
+		f.helix(3, colour, pale, 0.9f, 3 + tier * 0.4f, 0.11f);
+		f.rise("skull", 2 + tier, pale, colour, 1.6f, 3.2f, 0.22f, 0.22f);
+		f.burst("bone", 8 + tier * 2, bone, colour, 2, 1.4f, 0.16f, 0.2f);
+		if (tier >= 5) {
+			f.nova(0.5f, 1, 4, colour, pale);
+			f.wave(0.5f, 6, colour);
 		}
 	}
 
 	/** The Tarantula: a web snaps open under it, its brood scatters, and threads pull it skywards. */
-	private static void web(Vec3 feet, int tier, double t, int seed) {
-		int[] colours = {0xFF3B3B, 0xD05CFF, 0x7CFF3C, 0xFF7A1A, 0x3CFFD0};
+	private static void web(Fx f, int tier) {
+		int[] colours = {0xFF2838, 0xC848FF, 0x6CF028, 0xFF7010, 0x28F0C8};
 		int colour = colours[Math.max(1, Math.min(5, tier)) - 1];
-		int silk = 0xF2F2F2;
-		double fade = t < 0.65 ? 1 : (1 - t) / 0.35;
-		double open = easeOut(t * 2.4);
-		double reach = (2.2 + tier * 0.35) * open;
-		int threads = 10;
-		for (int i = 0; i < threads; i++) {
-			double a = i * TURN / threads + seed;
-			Gizmos.line(feet.add(0, 0.06, 0), around(feet, a, reach, 0.06), argb(fade, silk), 2f);
-			for (int ring = 1; ring <= 4; ring++) {
-				double r = reach * ring / 4.0;
-				Gizmos.line(around(feet, a, r, 0.06), around(feet, a + TURN / threads, r * 0.94, 0.06),
-					argb(fade * 0.85, ring == 4 ? colour : silk), ring == 4 ? 3f : 1.5f);
-			}
-		}
+		int silk = 0xF0F0F8;
+		f.flash(colour, 1);
+		float left = f.t < 0.65f ? 1 : (1 - f.t) / 0.35f;
+		float open = f.out(0, 0.35f), reach = (2.3f + tier * 0.35f) * open;
+		f.b.flat("glow", 0.02f, reach, 0, colour, 0.45f * left);
+		f.b.flat("web", 0.035f, reach * 1.05f, f.seed, silk, left);
+		f.b.flat("web", 0.05f, reach * 0.62f, f.seed + 0.26f, colour, left);
+		f.wave(0.05f, 2 + tier * 0.5f, colour);
 		// The brood runs off in all directions.
-		for (int i = 0; i < 4 + tier * 3; i++) {
-			double a = i * 2.4 + seed;
-			double far = easeOut(t) * (2.5 + Math.abs(noise(i, seed, 1)) * 3);
-			double hop = Math.abs(Math.sin(t * 16 + i)) * 0.25;
-			Vec3 at = around(feet, a + Math.sin(t * 9 + i) * 0.2, far, 0.15 + hop);
-			Gizmos.line(at.add(-0.09, 0, 0), at.add(0.09, 0, 0), argb(1 - t, colour), 7f);
-			for (int side = -1; side <= 1; side += 2) {
-				Gizmos.line(at, at.add(Math.cos(a + side * 1.6) * 0.3, -0.12, Math.sin(a + side * 1.6) * 0.3),
-					argb(1 - t, silk), 1.5f);
-			}
+		for (int i = 0; i < 5 + tier * 3; i++) {
+			float a = i * 2.4f + f.seed + (float) Math.sin(f.age * 0.3f + i) * 0.2f;
+			float far = f.out(0, 1) * (2.5f + 3 * f.rand(i, 1));
+			float hop = (float) Math.abs(Math.sin(f.age * 0.7f + i)) * 0.25f;
+			float x = (float) Math.cos(a) * far, z = (float) Math.sin(a) * far;
+			f.b.card("glow", x, 0.18f + hop, z, 0.26f, colour, (1 - f.t) * 0.7f);
+			f.b.card("spider", x, 0.18f + hop, z, 0.19f, 0.19f, (float) Math.sin(f.age + i) * 0.25f, 0, 1, silk, (1 - f.t) * 1.5f);
 		}
 		// Threads drawn up from the web into one point.
-		double up = easeOut(Math.max(0, t - 0.25) / 0.75);
-		Vec3 knot = feet.add(0, 0.8 + up * (3.5 + tier * 0.4), 0);
-		for (int i = 0; i < 6; i++) {
-			Gizmos.line(around(feet, i * TURN / 6 + t * 3, reach * 0.6 * (1 - up), 0.1), knot, argb(fade * 0.8, silk), 1.5f);
+		float up = f.out(0.25f, 0.75f), high = 0.8f + up * (3.5f + tier * 0.4f);
+		for (int i = 0; i < 8; i++) {
+			float a = i * TAU / 8 + f.age * 0.1f;
+			f.b.streak((float) Math.cos(a) * reach * 0.6f * (1 - up), 0.1f, (float) Math.sin(a) * reach * 0.6f * (1 - up), 0, high, 0,
+				0.012f, 0.035f, silk, 0xFFFFFF, left * 0.5f, left);
 		}
-		sphere(knot, 0.15 + 0.5 * Math.sin(up * Math.PI), t * 8, argb(fade, colour), 2.5f);
-		if (tier >= 5 && t > 0.55) {
-			double out = easeOut((t - 0.55) / 0.45);
-			sphere(feet.add(0, 0.8, 0), 0.3 + out * 4.5, t * 4, argb(1 - out, colour), (float) (1 + 6 * (1 - out)));
-			circle(feet, out * 6.5, 0.1, argb(1 - out, 0xE8FFF6), (float) (1 + 8 * (1 - out)));
+		f.b.card("glow", 0, high, 0, 0.7f, colour, left);
+		f.b.card("web", 0, high, 0, 0.5f + up * 0.3f, 0.5f + up * 0.3f, f.age * 0.15f, 0, 1, silk, left);
+		f.burst("drop", 10 + tier * 2, colour, silk, 1.8f, 1.8f, 0.12f, 0);
+		if (tier >= 5) {
+			f.nova(0.55f, 0.8f, 4.5f, colour, silk);
+			f.wave(0.55f, 6.5f, colour);
 		}
 	}
 
 	/** The Demonlord: a gate opens in the ground, fire climbs round it, and its rods are flung out. */
-	private static void hellgate(Vec3 feet, int tier, double t, int seed) {
-		int[] colours = {0xFF8A1E, 0xFFC61E, 0xFF2A14, 0x38D4FF};
+	private static void hellgate(Fx f, int tier) {
+		int[] colours = {0xFF6A08, 0xFFB010, 0xF01808, 0x18B8FF};
 		int colour = colours[Math.max(1, Math.min(4, tier)) - 1];
-		double fade = t < 0.7 ? 1 : (1 - t) / 0.3;
-		double open = easeOut(t * 2.5);
-		double reach = (1.6 + tier * 0.35) * open;
-		// The sigil: two rings and a five-pointed star, turning.
-		circle(feet, reach, 0.06, argb(fade, colour), 4f);
-		circle(feet, reach * 0.72, 0.06, argb(fade, mix(colour, 0xFFFFFF, 0.5)), 2f);
-		for (int i = 0; i < 5; i++) {
-			double a = i * TURN / 5 + t * 2 + seed;
-			Gizmos.line(around(feet, a, reach, 0.06), around(feet, a + 2 * TURN / 5, reach, 0.06), argb(fade, colour), 2.5f);
+		int hot = tier == 4 ? 0xD8F8FF : 0xFFE878;
+		f.flash(colour, 1.4f);
+		float open = f.out(0, 0.35f), reach = (1.7f + tier * 0.35f) * open;
+		f.sigil("star", 1.7f + tier * 0.35f, colour, hot);
+		f.wave(0, 3 + tier * 0.6f, colour);
+		float left = f.t < 0.6f ? 1 : (1 - f.t) / 0.4f;
+		int tongues = 12 + tier * 3;
+		for (int i = 0; i < tongues; i++) {
+			float a = i * TAU / tongues;
+			float high = (0.5f + 0.16f * tier) * open * left * (0.75f + 0.25f * (float) Math.sin(f.age * 0.5f + i * 2.4f));
+			int frame = ((int) (f.age / 2) + i) % 4;
+			float x = (float) Math.cos(a) * reach, z = (float) Math.sin(a) * reach;
+			f.b.card("flame", x, high, z, high * 0.42f, high, 0, frame / 4f, (frame + 1) / 4f, colour, left);
+			f.b.card("flame", x, high * 0.55f, z, high * 0.2f, high * 0.55f, 0, frame / 4f, (frame + 1) / 4f, hot, left);
 		}
-		// Tongues of fire spiral up from it.
-		double climb = easeOut(Math.max(0, t - 0.1) * 1.4);
-		for (int strand = 0; strand < 3 + tier; strand++) {
-			Vec3 last = null;
-			for (int i = 0; i <= 12; i++) {
-				double s = i / 12.0 * climb;
-				Vec3 at = around(feet, strand * TURN / (3 + tier) + s * 5 + t * 6, reach * (1 - s * 0.75),
-					s * (3 + tier * 0.6));
-				if (last != null) {
-					Gizmos.line(last, at, argb(fade * (1 - i / 15.0), mix(colour, 0xFFF4C0, 1 - i / 12.0)), 7f - i * 0.4f);
-				}
-				last = at;
-			}
-		}
-		// The rods fly apart and fall.
-		for (int i = 0; i < 12; i++) {
-			double a = i * TURN / 12 + seed;
-			double far = easeOut(t) * (2 + Math.abs(noise(i, seed, 1)) * 2);
-			double y = Math.max(0.1, 1.2 + t * 4 * (0.6 + Math.abs(noise(i, seed, 2)) * 0.4) - t * t * 5);
-			Vec3 mid = around(feet, a, far, y);
-			double spin = t * 14 + i;
-			Vec3 half = new Vec3(Math.cos(spin) * 0.25, Math.sin(spin) * 0.25, 0);
-			Gizmos.line(mid.subtract(half), mid.add(half), argb(1 - t * t, colour), 6f);
-		}
-		if (tier >= 4 && t > 0.55) {
-			double out = easeOut((t - 0.55) / 0.45);
-			sphere(feet.add(0, 1.2, 0), 0.3 + out * 5, t * 4, argb(1 - out, colour), (float) (1 + 6 * (1 - out)));
-			circle(feet, out * 7, 0.1, argb(1 - out, 0xEAFFFF), (float) (1 + 8 * (1 - out)));
+		f.pillar(colour, hot, 0.6f + tier * 0.15f, 5 + tier);
+		f.helix(3 + tier / 2, colour, hot, reach, 3 + tier * 0.6f, 0.15f);
+		f.burst("flame", 14 + tier * 3, colour, hot, 2.6f, 2.6f, 0.17f, 0.12f);
+		f.rise("glow", 24, colour, hot, reach, 4.5f, 0.08f, 0.08f);
+		if (tier >= 4) {
+			f.nova(0.55f, 1.2f, 5, colour, hot);
+			f.wave(0.55f, 7, hot);
 		}
 	}
 
 	/** The Sven Packmaster: claws rake it, it howls in rings under a rising moon, and its pack flees. */
-	private static void howl(Vec3 feet, int tier, double t, int seed) {
-		int[] colours = {0xFF3B3B, 0xFFA81E, 0x3FB8FF, 0xFF1E32, 0x8A5CFF};
+	private static void howl(Fx f, int tier) {
+		int[] colours = {0xFF2830, 0xFF9810, 0x28A8FF, 0xF00820, 0x7848FF};
 		int colour = colours[Math.max(1, Math.min(5, tier)) - 1];
-		double fade = t < 0.7 ? 1 : (1 - t) / 0.3;
-		// Three rakes of claws across the body, one after the other in the first moments.
-		if (t < 0.45) {
-			double done = Math.min(1, t / 0.25);
-			for (int k = -1; k <= 1; k++) {
-				Vec3 from = feet.add(-0.9 + k * 0.35, 1.7, k * 0.1);
-				Vec3 to = feet.add(0.5 + k * 0.35, 0.1, k * 0.1);
-				Gizmos.line(from, from.lerp(to, done), argb(1 - t / 0.45, mix(colour, 0xFFFFFF, 0.4)), 6f);
-			}
-		}
-		// The howl: rings leaving it upwards, each wider than the last.
+		int pale = mix(colour, 0xFFFFFF, 0.6);
+		float y = f.height * 0.55f;
+		for (int k = -1; k <= 1; k++) f.slash(0.03f * (k + 1), k * 0.42f * f.b.rx, y + 0.3f, k * 0.42f * f.b.rz, 1.3f, 0.65f, colour);
+		f.sigil("swirl", 1.6f + tier * 0.3f, colour, pale);
 		for (int i = 0; i < 3 + tier / 2; i++) {
-			double s = (t - 0.1 - i * 0.1) / 0.5;
+			float s = (f.t - 0.1f - i * 0.1f) / 0.5f;
 			if (s <= 0 || s >= 1) continue;
-			circle(feet, 0.3 + easeOut(s) * (1.2 + tier * 0.3), 0.8 + s * (2 + i * 0.3), argb(1 - s, colour),
-				(float) (1 + 5 * (1 - s)));
+			f.b.flat("ring", 0.8f + s * (2 + i * 0.3f), 0.3f + (float) easeOut(s) * (1.3f + tier * 0.3f), 0, colour, 1 - s);
 		}
-		// The moon rises over it.
-		double rise = easeOut(t * 1.5);
-		double size = 0.5 + tier * 0.08;
-		Vec3 last = null;
-		for (int i = 0; i <= 20; i++) {
-			double a = TURN * (0.08 + i * 0.021);
-			Vec3 at = feet.add(Math.cos(a) * size, 1.2 + rise * 2.2 + Math.sin(a) * size, 0);
-			if (last != null) Gizmos.line(last, at, argb(fade, mix(colour, 0xFFFFFF, 0.6)), (float) (2 + 7 * Math.sin(i * Math.PI / 20)));
-			last = at;
-		}
-		// Its pack scatters, two eyes and a streak each.
+		float left = f.t < 0.7f ? 1 : (1 - f.t) / 0.3f;
+		float high = 1.4f + f.out(0, 0.65f) * 2.4f, size = 0.55f + tier * 0.08f;
+		f.b.card("glow", 0, high, 0, size * 2.4f, colour, left * 0.8f);
+		f.b.card("moon", 0, high, 0, size, pale, left);
 		for (int i = 0; i < 3 + tier; i++) {
-			double a = i * 2.4 + seed;
-			double far = easeOut(t) * (2.5 + Math.abs(noise(i, seed, 1)) * 2.5);
-			double y = 0.35 + Math.abs(Math.sin(t * 12 + i)) * 0.3;
-			Gizmos.line(around(feet, a, far * 0.7, y), around(feet, a, far, y), argb((1 - t) * 0.7, colour), 4f);
-			Gizmos.line(around(feet, a - 0.07, far + 0.05, y + 0.08), around(feet, a + 0.07, far + 0.05, y + 0.08),
-				argb(1 - t, 0xFFFFFF), 3f);
+			float a = i * 2.4f + f.seed;
+			float far = f.out(0, 1) * (2.5f + 2.5f * f.rand(i, 1));
+			float low = 0.35f + (float) Math.abs(Math.sin(f.age * 0.55f + i)) * 0.3f;
+			float dx = (float) Math.cos(a), dz = (float) Math.sin(a);
+			f.b.streak(dx * far * 0.55f, low, dz * far * 0.55f, dx * far, low, dz * far, 0.01f, 0.2f, colour, pale, 0, 1 - f.t);
+			f.b.card("spark", dx * far, low + 0.08f, dz * far, 0.14f, 0xFFFFFF, 1 - f.t);
 		}
-		if (tier >= 5 && t > 0.55) {
-			double out = easeOut((t - 0.55) / 0.45);
-			sphere(feet.add(0, 0.8, 0), 0.3 + out * 4.5, t * 4, argb(1 - out, colour), (float) (1 + 6 * (1 - out)));
-			circle(feet, out * 6.5, 0.1, argb(1 - out, 0x7CFFF0), (float) (1 + 8 * (1 - out)));
+		f.burst("shard", 10 + tier * 2, colour, pale, 2, 1.6f, 0.14f, 0.2f);
+		f.helix(2, colour, pale, 1.2f, 3.5f, 0.09f);
+		if (tier >= 5) {
+			f.nova(0.55f, 0.8f, 4.5f, colour, pale);
+			f.wave(0.55f, 6.5f, colour);
 		}
 	}
 
 	/** The Bloodfiend: it bursts into bats over a spreading pool, and its blood rains back. */
-	private static void bats(Vec3 feet, int tier, double t, int seed) {
-		int[] colours = {0xFF2A3A, 0xFF1E32, 0xFF2A6A, 0xFF1010, 0xFF0A28};
-		int colour = colours[Math.max(1, Math.min(5, tier)) - 1];
-		double fade = t < 0.7 ? 1 : (1 - t) / 0.3;
-		double open = easeOut(t * 2);
-		circle(feet, (0.8 + tier * 0.25) * open, 0.05, argb(fade, colour), 5f);
-		circle(feet, (0.5 + tier * 0.15) * open, 0.06, argb(fade, 0x7A0010), 3f);
-		for (int i = 0; i < 6 + tier * 3; i++) {
-			double a = i * 2.4 + seed;
-			double far = easeOut(t) * (1.5 + Math.abs(noise(i, seed, 1)) * 3);
-			Vec3 body = around(feet, a + t * 2, far, 1 + t * (2 + Math.abs(noise(i, seed, 2)) * 3));
-			double flap = Math.sin(t * 40 + i) * 0.14;
-			for (int side = -1; side <= 1; side += 2) {
-				Vec3 elbow = around(body, a + t * 2 + side * TURN / 4, 0.18, 0.08 + flap);
-				Vec3 tip = around(body, a + t * 2 + side * TURN / 4, 0.38, -0.02 - flap);
-				Gizmos.line(body, elbow, argb(fade, 0x2A0508), 6f);
-				Gizmos.line(elbow, tip, argb(fade, 0x2A0508), 4f);
-				Gizmos.line(body, elbow, argb(fade * 0.8, colour), 2f);
-			}
+	private static void bats(Fx f, int tier) {
+		int red = 0xE00820, pale = 0xFF7080;
+		f.flash(red, 1.2f);
+		f.sigil("swirl", 1.2f + tier * 0.3f, red, pale);
+		f.wave(0, 2 + tier * 0.4f, red);
+		f.pillar(red, pale, 0.5f, 4);
+		float left = f.t < 0.7f ? 1 : (1 - f.t) / 0.3f;
+		for (int i = 0; i < 8 + tier * 3; i++) {
+			float a = i * 2.4f + f.seed + f.t * 2;
+			float far = f.out(0, 1) * (1.5f + 3 * f.rand(i, 1));
+			float y = 1 + f.t * (2 + 3 * f.rand(i, 2));
+			float x = (float) Math.cos(a) * far, z = (float) Math.sin(a) * far;
+			boolean down = ((int) (f.age / 1.5f) + i) % 2 == 0;
+			f.b.card("glow", x, y, z, 0.3f, red, left * 0.5f);
+			f.b.card("bat", x, y, z, 0.36f, 0.18f, (float) Math.sin(f.age * 0.3f + i) * 0.3f, down ? 0.5f : 0, down ? 1 : 0.5f,
+				i % 3 == 0 ? pale : red, left);
 		}
-		// Drops thrown up that fall back.
-		for (int i = 0; i < 14; i++) {
-			double a = i * TURN / 14 + seed;
-			double far = easeOut(t) * 1.8;
-			double y = Math.max(0.05, 1.2 + t * 5 * (0.5 + Math.abs(noise(i, seed, 3)) * 0.5) - t * t * 7);
-			Vec3 at = around(feet, a, far, y);
-			Gizmos.line(at, at.add(0, 0.16, 0), argb(1 - t * t, colour), 5f);
-		}
-		if (tier >= 5 && t > 0.55) {
-			double out = easeOut((t - 0.55) / 0.45);
-			sphere(feet.add(0, 1, 0), 0.3 + out * 4.5, t * 4, argb(1 - out, colour), (float) (1 + 6 * (1 - out)));
-			circle(feet, out * 6.5, 0.1, argb(1 - out, 0xFFD0C8), (float) (1 + 8 * (1 - out)));
+		f.burst("drop", 20 + tier * 3, red, pale, 2.2f, 2.8f, 0.13f, 0);
+		if (tier >= 5) {
+			f.nova(0.55f, 1, 4.5f, red, pale);
+			f.wave(0.55f, 6.5f, pale);
 		}
 	}
 
 	/** A ghoul: the crypt's gives up its soul over falling bones, the golden one bursts into coins. */
-	private static void ghoul(Vec3 feet, int kind, double t, int seed) {
+	private static void ghoul(Fx f, int kind) {
 		boolean golden = kind == 2;
-		int colour = golden ? 0xFFC81E : 0x30E8D0;
-		double fade = 1 - t;
-		circle(feet, 0.3 + easeOut(t) * 1.1, 0.05, argb(fade, colour), (float) (1 + 4 * fade));
-		for (int i = 0; i < 9; i++) {
-			double a = i * TURN / 9 + seed;
-			double far = easeOut(t) * (0.6 + Math.abs(noise(i, seed, 1)) * 1.1);
-			double y = Math.max(0.08, 1.1 + t * 3.5 * (0.4 + Math.abs(noise(i, seed, 2)) * 0.6) - t * t * 4.5);
-			Vec3 at = around(feet, a, far, y);
-			if (golden) {
-				diamond(at, t * 16 + i, 0.14, colour, fade);
-			} else {
-				double spin = t * 12 + i;
-				Vec3 half = new Vec3(Math.cos(spin) * 0.16, Math.sin(spin) * 0.16, 0);
-				Gizmos.line(at.subtract(half), at.add(half), argb(fade, 0xD8D2BC), 4f);
-			}
-		}
-		if (!golden) {
-			Vec3 last = null;
-			for (int i = 0; i <= 12; i++) {
-				double s = easeOut(t) - i * 0.05;
-				if (s < 0) break;
-				Vec3 at = around(feet, s * 8 + seed, 0.3 * (1 - s) + 0.05, 0.8 + s * 2.4);
-				if (last != null) Gizmos.line(last, at, argb(fade * (1 - i / 13.0), colour), 4f);
-				last = at;
-			}
+		int colour = golden ? 0xFFB810 : 0x18D8C0, pale = golden ? 0xFFF4B0 : 0xD8FFF4;
+		f.flash(colour, 0.7f);
+		f.sigil(golden ? "sun" : "runes", 1.2f, colour, pale);
+		f.wave(0, 1.6f, colour);
+		if (golden) {
+			f.burst("coin", 16, colour, pale, 1.7f, 2, 0.14f, 0.25f);
+			f.rise("spark", 12, colour, pale, 0.8f, 2.6f, 0.13f, 0.13f);
+		} else {
+			f.burst("bone", 9, 0xE0D8B8, colour, 1.5f, 1.4f, 0.15f, 0.3f);
+			float s = f.out(0.05f, 0.9f);
+			f.b.card("glow", 0, 0.8f + s * 2.2f, 0, 0.5f, colour, 1 - f.t);
+			f.b.card("skull", 0, 0.8f + s * 2.2f, 0, 0.26f, pale, (1 - f.t) * 1.4f);
+			f.helix(2, colour, pale, 0.6f, 2.4f, 0.07f);
 		}
 	}
 
-	/** A Zealot: a portal's square frame opens under it and draws it in as green sparks. */
-	private static void portal(Vec3 feet, int kind, double t, int seed) {
-		int green = kind == 2 ? 0xFF4A30 : kind == 3 ? 0x70F8FF : 0x48F0A0;
-		// The Special one leaves in a burst of gold besides.
+	/** A Zealot: a portal opens under it and draws it in as sparks. */
+	private static void portal(Fx f, int kind) {
+		int colour = kind == 2 ? 0xFF3818 : kind == 3 ? 0x40E8FF : 0x28E888;
+		int pale = mix(colour, 0xFFFFFF, 0.65);
+		f.flash(colour, 0.8f);
+		f.sigil("swirl", 1.5f, colour, 0x9838F0);
+		f.b.flat("runes", 0.055f, 1.5f * f.out(0, 0.3f), -f.age * 0.05f, pale, 1 - f.t);
+		for (int i = 0; i < 22; i++) {
+			float s = Math.min(1, f.t * (1.1f + (i % 3) * 0.25f));
+			float a = i * 2.4f + f.seed + s * 6;
+			float r = 1.3f * (1 - s), y = 2.4f * (1 - s) * (0.5f + 0.5f * f.rand(i, 1)) + 0.1f;
+			f.b.card(i % 2 == 0 ? "spark" : "glow", (float) Math.cos(a) * r, y, (float) Math.sin(a) * r, 0.11f, i % 3 == 0 ? pale : colour,
+				1 - s * s);
+		}
+		f.helix(3, colour, pale, 0.9f, 2.4f, 0.07f);
 		if (kind == 3) {
-			double out = easeOut(t);
-			sphere(feet.add(0, 1.4, 0), 0.3 + out * 2.6, t * 5, argb(1 - out, 0xF6D458), (float) (1 + 5 * (1 - out)));
-		}
-		double fade = t < 0.6 ? 1 : (1 - t) / 0.4;
-		for (int ring = 0; ring < 2; ring++) {
-			double reach = (1.2 - ring * 0.4) * easeOut(t * 2.5);
-			double turn = TURN / 8 + t * (ring == 0 ? 2 : -3);
-			for (int k = 0; k < 4; k++) {
-				Gizmos.line(around(feet, turn + k * TURN / 4, reach, 0.06), around(feet, turn + (k + 1) * TURN / 4, reach, 0.06),
-					argb(fade, ring == 0 ? green : 0x8A2BE2), 4f);
-			}
-		}
-		for (int i = 0; i < 12; i++) {
-			double s = Math.min(1, t * (1.1 + (i % 3) * 0.25));
-			double a = i * 2.4 + seed + s * 6;
-			Vec3 head = around(feet, a, 0.9 * (1 - s), 2.4 * (1 - s) * (0.5 + Math.abs(noise(i, seed, 1)) * 0.5) + 0.1);
-			Gizmos.line(head, head.add(0, 0.22 * (1 - s) + 0.04, 0), argb(1 - s * s, i % 3 == 0 ? 0xE0FFF0 : green), 4f);
+			// The Special one leaves in a burst of gold besides.
+			f.nova(0.1f, 1.4f, 2.6f, 0xF6C030, 0xFFF4B8);
+			f.burst("coin", 14, 0xF6C030, 0xFFF4B8, 2, 2, 0.13f, 0.2f);
 		}
 	}
 
 	/** Fire of the Crimson Isle: the ground cracks, a spout goes up, and embers rain. The cube's is wider. */
-	private static void eruption(Vec3 feet, int kind, double t, int seed) {
-		double wide = kind == 2 ? 1.6 : 1;
-		double fade = 1 - t;
+	private static void eruption(Fx f, int kind) {
+		float wide = kind == 2 ? 1.6f : 1;
+		int fire = 0xFF5A08, hot = 0xFFE070;
+		f.flash(fire, 0.9f * wide);
+		f.sigil("cracks", 1.6f * wide, fire, hot);
+		f.wave(0, 2 * wide, fire);
+		f.pillar(fire, hot, 0.5f * wide, 3.5f * wide);
+		f.burst("glow", 22, fire, hot, 2 * wide, 2.6f, 0.11f, 0);
+		f.burst("flame", 10, fire, hot, 1.2f * wide, 1.2f, 0.18f * wide, 0.1f);
+		f.burst("smoke", 6, 0x281018, 0x401818, wide, 1.6f, 0.35f, 0.05f);
+	}
+
+	/** A Lapis Zombie, in red a Redstone Piglin, in green an Emerald Slime, in diamond the miners, in violet and sea green those of the End: it breaks into splinters that fly out and fall. */
+	private static void splinters(Fx f, int kind) {
+		int light = kind == 6 ? 0x30F0B0 : kind == 5 ? 0xA838FF : kind == 4 ? 0x40E0FF : kind == 3 ? 0x28F070 : kind == 2 ? 0xF81808 : 0x2878FF;
+		int fleck = kind == 6 ? 0xE0FFF4 : kind == 5 ? 0xECD0FF : kind == 4 ? 0xFFC040 : kind == 3 ? 0xE0FFE8 : kind == 2 ? 0xFFB090 : 0xF0CC50;
+		f.flash(light, 0.7f);
+		f.sigil("runes", 1.3f, light, fleck);
+		f.wave(0, 1.8f, light);
+		f.burst("shard", 22, light, fleck, 1.8f, 1.6f, 0.15f, 0.22f);
+		f.rise("spark", 10, fleck, light, 0.8f, 2.4f, 0.12f, 0.12f);
+	}
+
+	/** The Old Wolf: one last howl going up, and the dust of the Ruins settling. */
+	private static void lastHowl(Fx f) {
+		int amber = 0xFFA820, pale = 0xFFF0C8;
+		f.flash(amber, 0.8f);
+		f.sigil("swirl", 1.4f, amber, pale);
+		f.wave(0, 1.8f, 0xC8B898);
+		for (int i = 0; i < 3; i++) {
+			float s = (f.t - i * 0.16f) / 0.55f;
+			if (s > 0 && s < 1) f.b.flat("ring", 0.7f + s * 1.8f, 0.2f + (float) easeOut(s) * 0.9f, 0, amber, 1 - s);
+		}
+		f.b.card("moon", 0, 1.6f + f.out(0, 0.8f) * 1.2f, 0, 0.4f, pale, 1 - f.t);
+		f.burst("smoke", 10, 0x908470, 0xB8AC98, 1.5f, 0.7f, 0.25f, 0.04f);
+		f.rise("spark", 14, amber, pale, 1, 2.6f, 0.11f, 0.11f);
+	}
+
+	/** A miniboss of the Crimson Isle falling: 1 the Mage Outlaw, 2 the Duke, 3 Ashfang; 0 a lesser part of it. */
+	private static void fallen(Fx f, int tier) {
+		int colour = tier == 1 ? 0xB030FF : tier == 2 ? 0xF82810 : 0xFF7808;
+		int pale = mix(colour, 0xFFFFFF, 0.6);
+		if (tier == 0) {
+			f.flash(colour, 0.5f);
+			f.burst("glow", 12, colour, pale, 1.2f, 1.2f, 0.1f, 0);
+			return;
+		}
+		f.flash(colour, 1.6f);
+		f.sigil(tier == 1 ? "star" : "cracks", 2.8f, colour, pale);
+		for (int i = 0; i < 3; i++) f.wave(i * 0.13f, 3 + i * 0.7f, colour);
+		f.burst("shard", 22, colour, pale, 2.8f, 1.8f, 0.2f, 0.18f);
+		f.helix(3, colour, pale, 1.6f, 4, 0.13f);
+		if (tier == 1) {
+			// The spell coming undone: rings of runes rising, smaller and smaller.
+			for (int i = 0; i < 4; i++) f.b.flat("runes", 0.5f + i * 0.6f + f.t * 2, (1.5f - i * 0.28f) * (1 - f.t), f.age * (i % 2 == 0 ? 0.1f : -0.1f), pale, 1 - f.t);
+		} else if (tier == 2) {
+			// The axe's two great strokes, crossed.
+			f.slash(0, 0, 1.4f, 0, 2, 0.75f, colour);
+			f.slash(0.1f, 0, 1.4f, 0, 2, -0.75f, colour);
+			f.pillar(colour, pale, 0.7f, 6);
+		} else {
+			f.nova(0.1f, 1, 3.8f, colour, 0xFFE070);
+			f.rise("flame", 22, colour, 0xFFE070, 2, 4, 0.18f, 0.36f);
+		}
+	}
+
+	/**
+	 * 1 Bladesoul, 2 the Wither Spectre, 3 the Kada Knight, 4 the Pack Magma Cube, 5 the Magma
+	 * Boss, 6 Flare, 7 the Mushroom Bull; 0 a lesser part of one.
+	 */
+	private static void nether(Fx f, int tier) {
+		int[] colours = {0xFF7808, 0x28A8FF, 0xC030C8, 0xFFC020, 0xFF6000, 0xF82800, 0xFF3878, 0xE0201C};
+		int colour = colours[tier];
+		int pale = mix(colour, 0xFFFFFF, 0.6);
+		if (tier == 0) {
+			f.flash(colour, 0.5f);
+			f.burst("glow", 12, colour, pale, 1.2f, 1.2f, 0.1f, 0);
+			return;
+		}
+		float wide = tier == 5 ? 2.6f : 1;
+		f.flash(colour, 1.2f * wide);
+		f.sigil(tier == 2 ? "swirl" : tier == 7 ? "runes" : "cracks", 2 * wide, colour, pale);
+		for (int i = 0; i < (tier == 5 ? 4 : 2); i++) f.wave(i * 0.13f, (2.2f + i * 0.6f) * wide, colour);
+		f.burst("shard", tier == 5 ? 36 : 18, colour, pale, 2.2f * wide, 1.6f * wide, 0.16f, 0.18f);
+		if (tier == 1) {
+			// Its swords fall point first into the ground around it.
+			for (int i = 0; i < 6; i++) {
+				float a = i * TAU / 6 + f.seed;
+				float drop = Math.min(1, f.t / 0.35f);
+				float y = 3.6f - 2.8f * drop * drop;
+				float x = (float) Math.cos(a) * 1.5f, z = (float) Math.sin(a) * 1.5f;
+				f.b.card("glow", x, y, z, 0.4f, 0.9f, 0, 0, 1, colour, (1 - f.t * f.t) * 0.6f);
+				f.b.card("sword", x, y, z, 0.3f, 0.8f, 0, 0, 1, pale, 1 - f.t * f.t);
+			}
+		} else if (tier == 2) {
+			// The souls it held, rising and winding.
+			f.helix(4, colour, pale, 1.3f, 3.5f, 0.12f);
+			f.rise("skull", 6, pale, colour, 1.4f, 3, 0.22f, 0.22f);
+		} else if (tier == 7) {
+			f.rise("drop", 18, colour, 0xF0E0C0, 1.6f, 2.4f, 0.14f, 0.14f);
+			f.burst("smoke", 10, 0xA03028, 0xC86848, 1.8f, 1.2f, 0.35f, 0.05f);
+		} else if (tier >= 4) {
+			f.nova(0.1f, 0.8f * wide, 2.2f * wide, colour, pale);
+			f.burst("glow", 20, colour, 0xFFE070, 2 * wide, 2.2f, 0.13f, 0);
+		} else {
+			f.helix(3, colour, pale, 1.3f, 3.5f, 0.11f);
+		}
+	}
+
+	/**
+	 * A slayer miniboss, by its number: the undead are taken back by spikes of bone, the spiders
+	 * leave a web, the wolves a howl going up, the Devotee a column, the demons fire.
+	 */
+	private static void slain(Fx f, int which) {
+		int[] colours = {0xA0E820, 0x18D0C8, 0xFF7810, 0xFFC018, 0x9848FF, 0x90E010, 0xFF3808, 0x18F0B0, 0xF030A8,
+			0xFF2030, 0xFF7018, 0x30B0FF, 0xF00810, 0xB040FF, 0xFF6808, 0xF81850, 0x1878FF};
+		int colour = colours[Math.clamp(which, 0, colours.length - 1)];
+		int pale = mix(colour, 0xFFFFFF, 0.6);
+		// The greater of each family make more of it.
+		int rank = which < 5 ? which : which < 10 ? which - 5 : which < 13 ? which - 9 : which == 13 ? 2 : which - 12;
+		f.flash(colour, 0.9f + rank * 0.12f);
+		f.wave(0, 1.9f + rank * 0.25f, colour);
+		float left = f.t < 0.65f ? 1 : (1 - f.t) / 0.35f;
+		if (which < 5) {
+			f.sigil("cracks", 1.5f + rank * 0.15f, colour, pale);
+			float grown = f.out(0, 0.35f);
+			int count = 6 + rank * 2;
+			for (int i = 0; i < count; i++) {
+				float a = i * TAU / count + f.seed;
+				float x = (float) Math.cos(a), z = (float) Math.sin(a);
+				f.b.streak(x * 1.4f, 0, z * 1.4f, x * 0.8f, grown * (1.1f + rank * 0.2f), z * 0.8f, 0.14f, 0.01f, 0xE0D8B8, colour, left, left);
+			}
+			f.burst("bone", 8 + rank * 2, 0xE0D8B8, colour, 1.8f, 1.6f, 0.15f, 0.25f);
+			f.rise("skull", 1 + rank, pale, colour, 1.2f, 2.8f, 0.2f, 0.2f);
+		} else if (which < 10) {
+			float reach = (1.5f + rank * 0.25f) * f.out(0, 0.35f);
+			f.b.flat("web", 0.035f, reach * 1.15f, f.seed, 0xF0F0F8, left);
+			f.b.flat("web", 0.05f, reach * 0.65f, f.seed + 0.26f, colour, left);
+			f.b.flat("glow", 0.02f, reach, 0, colour, left * 0.5f);
+			f.burst("spider", 6 + rank * 2, pale, colour, 2.4f, 0.8f, 0.17f, 0.06f);
+			f.burst("drop", 10, colour, pale, 1.4f, 1.6f, 0.11f, 0);
+		} else if (which < 13) {
+			f.sigil("swirl", 1.5f + rank * 0.2f, colour, pale);
+			for (int i = 0; i < 2 + rank; i++) {
+				float s = (f.t - i * 0.14f) / 0.55f;
+				if (s > 0 && s < 1) f.b.flat("ring", 0.3f + s * 2.6f, 0.4f + s, 0, colour, 1 - s);
+			}
+			f.slash(0, 0.3f * f.b.rx, 1.2f, 0.3f * f.b.rz, 1.1f, 0.7f, colour);
+			f.slash(0.06f, -0.3f * f.b.rx, 1.2f, -0.3f * f.b.rz, 1.1f, 0.7f, colour);
+			f.b.card("moon", 0, 1.6f + f.out(0, 0.7f) * 1.6f, 0, 0.45f, pale, left);
+			f.burst("shard", 8 + rank * 2, colour, pale, 1.8f, 1.6f, 0.13f, 0.2f);
+		} else if (which == 13) {
+			f.sigil("star", 2, colour, pale);
+			f.pillar(colour, pale, 0.8f, 6);
+			f.helix(3, colour, pale, 1.3f, 3.5f, 0.11f);
+			f.burst("shard", 14, colour, pale, 2, 1.8f, 0.15f, 0.2f);
+		} else {
+			f.sigil("cracks", 1.6f + rank * 0.2f, colour, pale);
+			f.pillar(colour, pale, 0.5f + rank * 0.1f, 4 + rank);
+			f.burst("flame", 14 + rank * 3, colour, pale, 2, 2.2f, 0.17f, 0.1f);
+			f.rise("flame", 12, colour, pale, 1.3f, 3, 0.16f, 0.32f);
+		}
+	}
+
+	/** A rare mob or a boss: the ground shakes in waves, it blows apart and what it was made of flies up. */
+	private static void felled(Fx f, int which) {
+		int[] colours = {0xE81838, 0xA8A8FF, 0xFF8008, 0x9848FF, 0xF83008, 0xFF7810, 0xFFB818, 0xFF8030, 0xF82810,
+			0x58D820, 0x30B0FF, 0x28B4FF, 0xFF6008, 0x20D8C8, 0xFF5008, 0x9838F8, 0x68D820, 0xF82800};
+		int beast = Math.clamp(which, 0, colours.length - 1);
+		int colour = colours[beast];
+		int pale = mix(colour, 0xFFFFFF, 0.6);
+		float size = beast == 17 ? 2.6f : beast == 1 ? 0.6f : beast == 10 ? 0.8f : 1.3f;
+		String figure = beast <= 2 ? "web" : beast == 6 || beast == 7 ? "sun" : beast == 9 || beast == 16 ? "runes"
+			: beast == 11 || beast == 10 ? "swirl" : beast == 3 || beast == 15 || beast == 13 ? "star" : "cracks";
+		f.flash(colour, size);
+		f.sigil(figure, size * 2, colour, pale);
+		for (int i = 0; i < 3; i++) f.wave(i * 0.16f, size * 2.8f, colour);
+		f.nova(0.08f, f.height * 0.5f, size * 2, colour, pale);
+		f.burst(beast == 9 ? "leaf" : beast == 16 ? "drop" : "shard", (int) (14 + size * 8), colour, pale, size * 2.2f, size * 1.5f,
+			0.1f + size * 0.07f, 0.18f);
+		f.helix(3, colour, pale, size * 1.1f, 2.5f + size * 1.3f, 0.09f * size);
+		if (beast == 11) {
+			// Thunder ends in bolts from the sky.
+			for (int i = 0; i < 5; i++) {
+				float since = f.t - i * 0.13f;
+				if (since < 0 || since > 0.2f) continue;
+				float a = i * 2.3f + f.seed, x = (float) Math.cos(a) * i * 0.5f, z = (float) Math.sin(a) * i * 0.5f;
+				f.bolt(x, 11, z, x, 0.05f, z, 0.6f, i, colour, 0xF0FCFF, 0.13f, 1 - since * 5);
+			}
+		} else if (beast == 4 || beast == 12 || beast == 14 || beast == 17) {
+			f.pillar(colour, 0xFFE070, size * 0.6f, 3 + size * 3);
+			f.rise("flame", 20, colour, 0xFFE070, size * 1.5f, 2 + size * 1.6f, 0.13f * size, 0.27f * size);
+		} else if (beast == 3 || beast == 6 || beast == 9) {
+			f.pillar(colour, pale, size * 0.6f, 3 + size * 3);
+		}
+	}
+
+	/** The Maniac: a last whirl, its knives spiralling out and up, then slashes in the air. */
+	private static void frenzy(Fx f) {
+		int pink = 0xF81878, pale = 0xFFC8E8;
+		f.flash(pink, 1);
+		f.sigil("star", 1.8f, pink, pale);
+		f.wave(0, 2.6f, pink);
+		for (int i = 0; i < 10; i++) {
+			float a = i * TAU / 10 + f.seed + f.t * 7;
+			float far = 0.3f + f.out(0, 1) * 2.2f, y = 0.4f + f.t * 1.8f + (i % 2) * 0.35f;
+			float x = (float) Math.cos(a) * far, z = (float) Math.sin(a) * far;
+			f.b.streak((float) Math.cos(a - 0.9f) * far * 0.8f, y - 0.15f, (float) Math.sin(a - 0.9f) * far * 0.8f, x, y, z, 0.01f, 0.09f,
+				pink, pale, 0, 1 - f.t * f.t);
+			f.b.card("sword", x, y, z, 0.1f, 0.3f, f.age * 0.8f + i, 0, 1, pale, 1 - f.t * f.t);
+		}
+		for (int i = 0; i < 4; i++) f.slash(0.15f + i * 0.14f, 0, 1.3f, 0, 1.5f, i % 2 == 0 ? 0.8f : -0.8f, pink);
+		f.burst("spark", 14, pink, pale, 2, 1.5f, 0.13f, 0.3f);
+	}
+
+	/** The Radical: everything it held goes off at once, in bolts, and the ground takes them. */
+	private static void discharge(Fx f) {
+		int sea = 0x18E0B8, pale = 0xD8FFF4;
+		f.flash(sea, 1.3f);
+		f.sigil("swirl", 2.4f, sea, pale);
+		f.wave(0, 3, sea);
+		f.wave(0.2f, 2.4f, pale);
+		float left = 1 - f.t;
 		for (int i = 0; i < 7; i++) {
-			double a = i * TURN / 7 + seed;
-			double reach = (0.8 + Math.abs(noise(i, seed, 1))) * wide * easeOut(t * 2);
-			Vec3 bend = around(feet, a + 0.3, reach * 0.55, 0.05);
-			Gizmos.line(feet.add(0, 0.05, 0), bend, argb(fade, 0xFF6A10), 4f);
-			Gizmos.line(bend, around(feet, a, reach, 0.05), argb(fade, 0xFFA020), 2.5f);
+			float a = i * TAU / 7 + f.seed, far = 0.6f + f.out(0, 0.7f) * 1.8f;
+			f.bolt(0, 1.6f, 0, (float) Math.cos(a) * far, 0.08f, (float) Math.sin(a) * far, 0.3f, i, sea, pale, 0.05f, left);
 		}
-		if (t < 0.55) {
-			double high = easeOut(t / 0.55) * 2.6 * wide;
-			Gizmos.line(feet, feet.add(0, high, 0), argb(1 - t / 0.55, 0xFFE070), 10f);
-		}
-		for (int i = 0; i < 16; i++) {
-			double a = i * TURN / 16 + seed;
-			double far = easeOut(t) * (0.5 + Math.abs(noise(i, seed, 2)) * 1.6) * wide;
-			double y = Math.max(0.06, 0.6 + t * 5 * (0.4 + Math.abs(noise(i, seed, 3)) * 0.6) - t * t * 6);
-			Vec3 at = around(feet, a, far, y);
-			Gizmos.line(at, at.add(0, 0.14, 0), argb(1 - t * t, i % 3 == 0 ? 0xFFE070 : 0xFF6A10), 5f);
-		}
-	}
-
-	/** A Lapis Zombie, in red a Redstone Piglin, in green an Emerald Slime, in diamond the miners, in violet and sea green those of the End: it breaks into splinters that fly out and fall, over a ring of dust. */
-	private static void shatter(Vec3 feet, int kind, double t, int seed) {
-		int light = kind == 6 ? 0x50FFC0 : kind == 5 ? 0xB050FF : kind == 4 ? 0x70F0FF : kind == 3 ? 0x50FF90 : kind == 2 ? 0xFF2818 : 0x58B0FF;
-		int dark = kind == 6 ? 0x1E5A48 : kind == 5 ? 0x4A1C78 : kind == 4 ? 0x2A9CC0 : kind == 3 ? 0x17A84A : kind == 2 ? 0x8A0C06 : 0x2450C8;
-		int fleck = kind == 6 ? 0xE0FFF4 : kind == 5 ? 0xECD0FF : kind == 4 ? 0xFFC040 : kind == 3 ? 0xE0FFE8 : kind == 2 ? 0xFFB090 : 0xE8C048;
-		circle(feet, 0.2 + easeOut(t) * 1.4, 0.05, argb(1 - t, light), 3f);
-		for (int i = 0; i < 16; i++) {
-			double a = i * 2.4 + seed;
-			double far = easeOut(t) * (0.6 + Math.abs(noise(i, seed, 1)) * 1.1);
-			double start = 0.3 + Math.abs(noise(i, seed, 2)) * 1.6;
-			double y = Math.max(0.06, start + t * 2.2 * Math.abs(noise(i, seed, 3)) - t * t * 3);
-			Vec3 at = around(feet, a, far, y);
-			Vec3 tip = around(feet, a, far + 0.12, y + 0.18 * (1 - t));
-			Gizmos.line(at, tip, argb(1 - t * t, i % 5 == 0 ? fleck : i % 2 == 0 ? dark : light), 6f);
-		}
-	}
-
-	private static void bolt(Vec3 from, Vec3 to, int steps, double jag, int which, long beat, int colour, float width) {
-		Vec3 last = from;
-		for (int i = 1; i <= steps; i++) {
-			Vec3 next = from.lerp(to, i / (double) steps);
-			if (i < steps) {
-				next = next.add(noise(which, beat, i) * jag, noise(which, beat, i + 20) * jag * 0.4,
-					noise(which, beat, i + 40) * jag);
-			}
-			Gizmos.line(last, next, colour, width);
-			last = next;
-		}
-	}
-
-	private static void diamond(Vec3 heart, double turn, double size, int colour, double fade) {
-		Vec3 top = heart.add(0, size, 0);
-		Vec3 bottom = heart.add(0, -size, 0);
-		Vec3 left = heart.add(Math.cos(turn) * size * 0.5, 0, Math.sin(turn) * size * 0.5);
-		Vec3 right = heart.add(-Math.cos(turn) * size * 0.5, 0, -Math.sin(turn) * size * 0.5);
-		Gizmos.rect(top, left, bottom, right, GizmoStyle.fill(argb(fade * 0.7, colour)));
-		int edge = argb(fade, mix(colour, 0xFFFFFF, 0.5));
-		Gizmos.line(top, left, edge, 1.5f);
-		Gizmos.line(left, bottom, edge, 1.5f);
-		Gizmos.line(bottom, right, edge, 1.5f);
-		Gizmos.line(right, top, edge, 1.5f);
-	}
-
-	private static void sphere(Vec3 heart, double radius, double turn, int colour, float width) {
-		circle(heart, radius, 0, colour, width);
-		for (int ring = 0; ring < 3; ring++) {
-			double facing = turn * 0.3 + ring * Math.PI / 3;
-			Vec3 last = null;
-			for (int i = 0; i <= 24; i++) {
-				double a = i * TURN / 24;
-				Vec3 at = heart.add(Math.cos(a) * Math.cos(facing) * radius, Math.sin(a) * radius,
-					Math.cos(a) * Math.sin(facing) * radius);
-				if (last != null) Gizmos.line(last, at, colour, width);
-				last = at;
-			}
-		}
-	}
-
-	private static void circle(Vec3 centre, double radius, double height, int colour, float width) {
-		for (int i = 0; i < 40; i++) {
-			Gizmos.line(around(centre, i * TURN / 40, radius, height), around(centre, (i + 1) * TURN / 40, radius, height),
-				colour, width);
-		}
+		f.nova(0.1f, 1.6f, 2.4f, sea, pale);
+		f.burst("spark", 20, sea, pale, 2.4f, 1.8f, 0.15f, 0.3f);
 	}
 }

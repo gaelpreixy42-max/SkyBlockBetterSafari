@@ -76,6 +76,7 @@ public class EndGuardModel<S extends HumanoidRenderState, M extends HumanoidMode
 
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector nodes, int light, S state, float yRot, float xRot) {
+		Nudge.start();
 		int kind = kind(state);
 		if (kind == 0 || state.isInvisible) return;
 		Skin skin = skins[kind - 1];
@@ -184,6 +185,7 @@ public class EndGuardModel<S extends HumanoidRenderState, M extends HumanoidMode
 			pose.translate(x / 16, y / 16, z / 16);
 			pose.mulPose(turn);
 			pose.scale(scale, scale, scale);
+			Nudge.apart(pose);
 			nodes.submitModelPart(part, pose, Glow.now(skin.solid), glow ? FULL : light, OverlayTexture.NO_OVERLAY, null);
 			if (glow) nodes.order(1).submitModelPart(part, pose, Glow.now(skin.glow), FULL, OverlayTexture.NO_OVERLAY, null);
 			pose.popPose();

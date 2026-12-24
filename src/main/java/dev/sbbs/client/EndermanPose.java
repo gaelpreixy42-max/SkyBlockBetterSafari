@@ -49,7 +49,22 @@ public final class EndermanPose {
 	private static final Manner SPECIAL = new Manner(1, 2, 0.02f, 0.14f, -0.1f, 0.1f, 0.18f, -0.5f, -0.55f, 0.1f,
 		0.03f, 4.5f, 1, 0, -0.03f, 0.05f, 0, -1);
 
+	/** The Radical: coiled to spring, arms thrown back and wide, claws open, never still. */
+	private static final Manner RADICAL = new Manner(2.6f, 3.4f, 0.27f, 0.4f, 0.4f, 0.55f, 0.36f, -0.45f, -0.7f, 0.18f,
+		0.07f, 6, 1.25f, 0, -0.06f, 0.09f, 1.3f, 0.4f);
+
+	/** The Maniac: bent double, arms dangling and swinging wildly, jerking all the time. */
+	private static final Manner MANIAC = new Manner(3, 4, 0.36f, 0.45f, -0.25f, -0.1f, 0.3f, -0.9f, -1.1f, 0.6f,
+		0.08f, 7, 1.6f, 0, -0.12f, 0.22f, 2, 0.5f);
+
+	/** The Devotee: upright, arms held out in offering, gliding more than walking. */
+	private static final Manner DEVOTEE = new Manner(1, 1.6f, 0.04f, 0.16f, -0.55f, -0.35f, 0.24f, -0.8f, -0.8f, 0.05f,
+		0.01f, 4, 0.8f, 0, 0.12f, 0.04f, 0, -1);
+
 	private static Manner manner(int kind) {
+		if (kind == VoidlingFlag.DEVOTEE) return DEVOTEE;
+		if (kind == VoidlingFlag.MANIAC) return MANIAC;
+		if (kind == VoidlingFlag.RADICAL) return RADICAL;
 		if (kind == VoidlingFlag.EXTREMIST) return EXTREMIST;
 		if (kind == VoidlingFlag.FANATIC) return FANATIC;
 		if (kind >= VoidlingFlag.SERAPH && kind < VoidlingFlag.REVENANT) return SERAPH;
