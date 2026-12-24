@@ -6,7 +6,7 @@
 	"client": ["AvatarRendererMixin", "CameraMixin", "ContainerScreenAccessor", "ContainerScreenMixin",
     "SlotAccessor",
     "ScreenMixin", "ContainerMenuMixin",
-    "ReiOverlayMixin", "ItemDrawMixin", "TeleportPacketMixin", "ChatComponentMixin", "CritterModMixin", "FontMixin", "PlayerTabOverlayMixin", "SplashMixin", "CloakRenderMixin", "ModelStateMixin", "VoidlingExtractMixin", "LayerAdderAccessor", "VoidlingRendererMixin", "WitherLordStateMixin", "WitherLordRendererMixin", "RevenantRendererMixin", "RevenantSkinMixin", "TarantulaRendererMixin", "TarantulaSkinMixin", "DemonlordRendererMixin", "DemonlordSmokeMixin", "SvenRendererMixin", "BloodfiendRendererMixin"],
+    "ReiOverlayMixin", "ItemDrawMixin", "TeleportPacketMixin", "ChatComponentMixin", "CritterModMixin", "FontMixin", "PlayerTabOverlayMixin", "SplashMixin", "CloakRenderMixin", "ModelStateMixin", "VoidlingExtractMixin", "LayerAdderAccessor", "VoidlingRendererMixin", "VoidlingPoseMixin", "HumanoidPoseMixin", "SkeletonPoseMixin", "PiglinPoseMixin", "SpiderPoseMixin", "WolfPoseMixin", "WitherLordStateMixin", "WitherLordRendererMixin", "RevenantRendererMixin", "RevenantSkinMixin", "TarantulaRendererMixin", "TarantulaSkinMixin", "DemonlordRendererMixin", "DemonlordSmokeMixin", "SvenRendererMixin", "BloodfiendRendererMixin", "MagmaCubeRendererMixin", "PiglinRiderRendererMixin", "SlimeRendererMixin", "SkeletonRendererMixin", "WitherSkeletonRendererMixin"],
 	"injectors": {
 		"defaultRequire": 1
 	}

@@ -10,6 +10,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * The Wither Cloak Sword's Creeper Veil, drawn our own way, in place of the charged creepers:
  * six crystals turning on themselves around the player, arcs of energy jumping between them,
@@ -30,6 +33,10 @@ public final class WitherCloak {
 	/** The end is announced by a faster pulse over this long. */
 	private static final long ENDING_MILLIS = 2500;
 	private static final double RADIUS = 1.25;
+	/** How far from the player a creeper of the veil may first be seen. */
+	private static final double SEEK = 8;
+	/** A creeper's own health: a mob with more than this is one to fight. */
+	private static final float MOST_HEALTH = 20;
 	private static final int SHARDS = 6;
 	private static final int MOTES = 9;
 	private static final int RING = 48;
@@ -40,6 +47,8 @@ public final class WitherCloak {
 	/** When it went down, while it is still breaking apart, or 0. */
 	private static long broke;
 	private static long ageAtBreak;
+	/** The creepers already known to be the veil's: they stay so however far behind they fall. */
+	private static final Set<Integer> veil = new HashSet<>();
 
 	private WitherCloak() {
 	}
@@ -49,6 +58,7 @@ public final class WitherCloak {
 		if (line.equals("Creeper Veil Activated!")) {
 			since = System.currentTimeMillis();
 			broke = 0;
+			veil.clear();
 		} else if (line.startsWith("Creeper Veil De-activated")
 			|| line.startsWith("Not enough mana! Creeper Veil De-activated")) {
 			end(System.currentTimeMillis());
@@ -67,14 +77,28 @@ public final class WitherCloak {
 			&& System.currentTimeMillis() - since < LASTS_MILLIS + GRACE_MILLIS;
 	}
 
-	/** Whether this is one of the veil's own creepers, which ours stands in for. */
+	/**
+	 * Whether this is one of the veil's own creepers, which ours stands in for.
+	 *
+	 * <p>The server moves them after the player, so on the run they trail several blocks behind:
+	 * a new one is looked for well beyond the veil, and a known one is hidden wherever it is. The
+	 * Ghosts of the Mist are charged, unseen creepers too, told apart by their far greater health.
+	 */
 	public static boolean hides(Entity entity) {
-		if (!(entity instanceof Creeper creeper) || !active()) return false;
+		if (!(entity instanceof Creeper creeper) || !ConfigManager.get().items.customWitherCloak) return false;
+		boolean up = active();
+		// They leave a moment after the veil does.
+		boolean leaving = since == 0 && broke != 0;
+		if (!up && !leaving) return false;
+		if (!creeper.isPowered() || !creeper.isInvisible() || creeper.getHealth() > MOST_HEALTH) return false;
+		if (veil.contains(creeper.getId())) return true;
 		var player = Minecraft.getInstance().player;
-		if (player == null || !creeper.isPowered() || !creeper.isInvisible()) return false;
+		if (!up || player == null) return false;
 		double x = creeper.getX() - player.getX();
 		double z = creeper.getZ() - player.getZ();
-		return x * x + z * z < 9 && Math.abs(creeper.getY() - player.getY()) < 3;
+		if (x * x + z * z >= SEEK * SEEK || Math.abs(creeper.getY() - player.getY()) >= SEEK) return false;
+		veil.add(creeper.getId());
+		return true;
 	}
 
 	public static void register() {

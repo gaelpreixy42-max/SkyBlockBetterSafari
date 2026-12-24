@@ -37,6 +37,7 @@ public final class VoidlingAura {
 	/** Only gets a model of its own, no aura. */
 	private static final String FANATIC = "Voidling Fanatic";
 	/** The Voidgloom Seraph, and its tier. They only get models of their own. */
+	private static final java.util.regex.Pattern SEER = java.util.regex.Pattern.compile("\\bSeer\\b");
 	private static final java.util.regex.Pattern SERAPH =
 		java.util.regex.Pattern.compile("Voidgloom Seraph (IV|III|II|I)\\b");
 	private static final java.util.regex.Pattern REVENANT =
@@ -90,7 +91,14 @@ public final class VoidlingAura {
 			|| ConfigManager.get().mobs.fanaticModel || ConfigManager.get().mobs.seraphModels
 			|| ConfigManager.get().mobs.revenantModels || ConfigManager.get().mobs.tarantulaModels
 			|| ConfigManager.get().mobs.demonlordModels || ConfigManager.get().mobs.svenModels
-			|| ConfigManager.get().mobs.bloodfiendModels || ConfigManager.get().mobs.ghoulModels)
+			|| ConfigManager.get().mobs.bloodfiendModels || ConfigManager.get().mobs.ghoulModels
+			|| ConfigManager.get().mobs.zealotModels
+			|| ConfigManager.get().mobs.crimsonModels
+			|| ConfigManager.get().mobs.lapisModels
+			|| ConfigManager.get().mobs.redstoneModels
+			|| ConfigManager.get().mobs.emeraldModels
+			|| ConfigManager.get().mobs.minerModels
+			|| ConfigManager.get().mobs.endModels)
 			|| !SafariLocation.inSkyBlock()) {
 			mobs.clear();
 			return;
@@ -103,13 +111,23 @@ public final class VoidlingAura {
 			String plain = name.getString().replaceAll("§.", "");
 			int kind = kindOf(plain);
 			if (kind == VoidlingFlag.NONE) continue;
+			if (kind == VoidlingFlag.MAGMA_RIDER) {
+				mountAndRider(stand);
+				continue;
+			}
 			LivingEntity under = under(stand, kind >= VoidlingFlag.BLOODFIEND && kind < VoidlingFlag.GHOUL);
-			if (under != null) mobs.computeIfAbsent(under, m -> new Seen()).kind = kind;
+			if (under == null) continue;
+			// The Special Zealot goes by its fellows' name, and is told by what it carries.
+			if ((kind == VoidlingFlag.ZEALOT || kind == VoidlingFlag.ZEALOT_BRUISER) && carriesFrame(under)) {
+				kind = VoidlingFlag.ZEALOT_SPECIAL;
+			}
+			mobs.computeIfAbsent(under, m -> new Seen()).kind = kind;
 		}
 		long now = System.currentTimeMillis();
 		mobs.entrySet().removeIf(e -> e.getKey().isRemoved()
 			&& (e.getValue().died == 0 || now - e.getValue().died >= IMPLODE_MILLIS
 				|| !ConfigManager.get().mobs.voidlingAura));
+		for (LivingEntity mob : mobs.keySet()) MobSounds.near(mob, modelOf(mob));
 		for (var entry : mobs.entrySet()) {
 			LivingEntity mob = entry.getKey();
 			Seen seen = entry.getValue();
@@ -132,6 +150,16 @@ public final class VoidlingAura {
 		if (sven.find()) return VoidlingFlag.SVEN + numbers.indexOf(sven.group(1));
 		if (name.contains("Crypt Ghoul")) return VoidlingFlag.GHOUL;
 		if (name.contains("Golden Ghoul")) return VoidlingFlag.GHOUL + 1;
+		if (name.contains("Redstone Piglin") || name.contains("Redstone Pigman")) return VoidlingFlag.REDSTONE;
+		if (name.contains("Emerald Slime")) return VoidlingFlag.EMERALD;
+		if (name.contains("Miner Zombie") || name.contains("Miner Skeleton")) return VoidlingFlag.MINER;
+		if (name.contains("Obsidian Defender")) return VoidlingFlag.DEFENDER;
+		if (SEER.matcher(name).find()) return VoidlingFlag.SEER;
+		if (name.contains("Lapis Zombie")) return VoidlingFlag.LAPIS;
+		if (name.contains("Flaming Spider")) return VoidlingFlag.FLAMING_SPIDER;
+		if (name.contains("Magma Cube Rider")) return VoidlingFlag.MAGMA_RIDER;
+		if (name.contains("Zealot Bruiser")) return VoidlingFlag.ZEALOT_BRUISER;
+		if (name.contains("Zealot")) return VoidlingFlag.ZEALOT;
 		var bloodfiend = BLOODFIEND.matcher(name);
 		if (bloodfiend.find()) return VoidlingFlag.BLOODFIEND + numbers.indexOf(bloodfiend.group(1));
 		var demonlord = DEMONLORD.matcher(name);
@@ -159,6 +187,34 @@ public final class VoidlingAura {
 	}
 
 	/**
+	 * One name for two mobs, standing higher than usual since it is over both: every magma cube and
+	 * zombified piglin in the column under it is taken.
+	 */
+	private static void mountAndRider(ArmorStand stand) {
+		for (Entity entity : level.entitiesForRendering()) {
+			if (!(entity instanceof LivingEntity mob) || !mob.isAlive()) continue;
+			String type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
+			if (!type.equals("magma_cube") && !type.equals("zombified_piglin")) continue;
+			double x = mob.getX() - stand.getX();
+			double z = mob.getZ() - stand.getZ();
+			double up = stand.getY() - mob.getY();
+			if (up < 0 || up > 7 || x * x + z * z >= 1.5 * 1.5) continue;
+			mobs.computeIfAbsent(mob, m -> new Seen()).kind = VoidlingFlag.MAGMA_RIDER;
+		}
+	}
+
+	/** Asked by name: the enderman's class is not spelt the same from one game version to the next. */
+	private static boolean carriesFrame(LivingEntity mob) {
+		try {
+			Object block = mob.getClass().getMethod("getCarriedBlock").invoke(mob);
+			return block instanceof net.minecraft.world.level.block.state.BlockState state
+				&& state.getBlock() == net.minecraft.world.level.block.Blocks.END_PORTAL_FRAME;
+		} catch (ReflectiveOperationException e) {
+			return false;
+		}
+	}
+
+	/**
 	 * The Bloodfiend is a character the server makes look like a player, named with a space after
 	 * it, which no real player's name can have. The test world stands a mannequin in for it.
 	 */
@@ -182,7 +238,14 @@ public final class VoidlingAura {
 		boolean wanted = switch (seen.kind) {
 			case VoidlingFlag.EXTREMIST -> settings.voidlingModel;
 			case VoidlingFlag.FANATIC -> settings.fanaticModel;
-			default -> seen.kind >= VoidlingFlag.GHOUL ? settings.ghoulModels
+			default -> seen.kind >= VoidlingFlag.DEFENDER ? settings.endModels
+				: seen.kind >= VoidlingFlag.MINER ? settings.minerModels
+				: seen.kind >= VoidlingFlag.EMERALD ? settings.emeraldModels
+				: seen.kind >= VoidlingFlag.REDSTONE ? settings.redstoneModels
+				: seen.kind >= VoidlingFlag.LAPIS ? settings.lapisModels
+				: seen.kind >= VoidlingFlag.FLAMING_SPIDER ? settings.crimsonModels
+				: seen.kind >= VoidlingFlag.ZEALOT ? settings.zealotModels
+				: seen.kind >= VoidlingFlag.GHOUL ? settings.ghoulModels
 				: seen.kind >= VoidlingFlag.BLOODFIEND ? settings.bloodfiendModels
 				: seen.kind >= VoidlingFlag.SVEN ? settings.svenModels
 				: seen.kind >= VoidlingFlag.DEMONLORD ? settings.demonlordModels

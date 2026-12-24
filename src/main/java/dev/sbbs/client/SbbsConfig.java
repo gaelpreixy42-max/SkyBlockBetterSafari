@@ -875,6 +875,26 @@ public class SbbsConfig extends Config {
 		@Expose
 		public boolean customModels = true;
 
+		@ConfigOption(name = "Mob sounds", desc = "Voices of their own for the mobs SBBS gives a look to, while they live and as they die. Only near and in sight; the game's sounds are left as they are.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean mobSounds = true;
+
+		@ConfigOption(name = "Mob sound volume", desc = "How loud SBBS's mob sounds are. The game's Hostile Creatures slider lowers them too.")
+		@ConfigEditorSlider(minValue = 0.1f, maxValue = 1.0f, minStep = 0.05f)
+		@Expose
+		public float mobSoundVolume = 0.6f;
+
+		@ConfigOption(name = "Mob animations", desc = "A posture and a walk of their own for the mobs SBBS gives a look to: endermen, zombies, skeletons, piglins, spiders, wolves and the Bloodfiend. Only how they are drawn: hitboxes stay where they are.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean mobAnimations = true;
+
+		@ConfigOption(name = "Animated textures", desc = "The glow on the mobs SBBS gives a look to moves: energy in the void kinds, embers on the fiery ones, lightning on Storm, glints on the gem ones, heartbeats and breathing light on the rest.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean animatedTextures = true;
+
 		@ConfigOption(name = "Voidling Extremist aura", desc = "An animated void aura around the Voidling Extremists you can see in the End: rune circle, winding strands, shards, halo, and an implosion when one dies. Never through walls.")
 		@ConfigEditorBoolean
 		@Expose
@@ -924,6 +944,41 @@ public class SbbsConfig extends Config {
 		@ConfigEditorBoolean
 		@Expose
 		public boolean ghoulModels = true;
+
+		@ConfigOption(name = "Zealot models", desc = "Their own looks for Zealots, Zealot Bruisers and Special Zealots: end stone horns and eyes of ender, a heavier red one, and a gilded crowned one. The block one carries is left as it is.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean zealotModels = true;
+
+		@ConfigOption(name = "Crimson Isle mob models", desc = "Their own looks for Flaming Spiders and Magma Cube Riders, mount and rider both.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean crimsonModels = true;
+
+		@ConfigOption(name = "Lapis Zombie models", desc = "Their own look for the Lapis Zombies of the Deep Caverns: lapis crystals grown out of them.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean lapisModels = true;
+
+		@ConfigOption(name = "Redstone Piglin models", desc = "Their own look for the Redstone Piglins of the Deep Caverns: scorched, wired with redstone, a torch on their back.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean redstoneModels = true;
+
+		@ConfigOption(name = "Emerald Slime models", desc = "Their own look for Emerald Slimes: a cut stone for a heart, emeralds grown through the jelly and a gold crown.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean emeraldModels = true;
+
+		@ConfigOption(name = "Miner mob models", desc = "Their own look for Miner Zombies and Miner Skeletons: a lamp on the head, a pick across the back and a lantern.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean minerModels = true;
+
+		@ConfigOption(name = "Defender and Seer models", desc = "Their own looks for Obsidian Defenders, with shields of obsidian turning about them, and for Seers, horned and watched over by two eyes.")
+		@ConfigEditorBoolean
+		@Expose
+		public boolean endModels = true;
 
 		@ConfigOption(name = "Wither lord models", desc = "Their own looks for Maxor, Storm, Goldor and Necron in the Catacombs: energy crystals, lightning, gold plate and swords, horns, cloak and skulls.")
 		@ConfigEditorBoolean

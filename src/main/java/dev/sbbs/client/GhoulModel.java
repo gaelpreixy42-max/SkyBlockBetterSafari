@@ -41,8 +41,8 @@ public class GhoulModel extends RenderLayer<ZombieRenderState, ZombieModel<Zombi
 		super(parent);
 		for (int i = 0; i < KINDS; i++) {
 			String file = "ghoul" + (i + 1);
-			skins[i] = new Skin(RenderTypes.eyes(id(file + "_eyes")), RenderTypes.entityCutout(id(file + "_parts")),
-				RenderTypes.eyes(id(file + "_parts")));
+			skins[i] = new Skin(Glow.eyes(id(file + "_eyes")), RenderTypes.entityCutout(id(file + "_parts")),
+				Glow.eyes(id(file + "_parts")));
 		}
 		MeshDefinition mesh = new MeshDefinition();
 		PartDefinition top = mesh.getRoot();
@@ -83,7 +83,7 @@ public class GhoulModel extends RenderLayer<ZombieRenderState, ZombieModel<Zombi
 		Draw draw = new Draw(pose, nodes, root, skin, light);
 
 		for (ModelPart part : new ModelPart[] {model.head, model.body, model.rightArm, model.leftArm}) {
-			nodes.order(1).submitModelPart(part, pose, skin.eyes, FULL, OverlayTexture.NO_OVERLAY, null);
+			nodes.order(1).submitModelPart(part, pose, Glow.now(skin.eyes), FULL, OverlayTexture.NO_OVERLAY, null);
 		}
 		if (kind == 1) crypt(model, pose, draw, age);
 		else golden(model, pose, draw, age);
@@ -180,8 +180,8 @@ public class GhoulModel extends RenderLayer<ZombieRenderState, ZombieModel<Zombi
 			pose.translate(x / 16, y / 16, z / 16);
 			pose.mulPose(turn);
 			pose.scale(scale, scale, scale);
-			nodes.submitModelPart(part, pose, skin.solid, glow ? FULL : light, OverlayTexture.NO_OVERLAY, null);
-			if (glow) nodes.order(1).submitModelPart(part, pose, skin.glow, FULL, OverlayTexture.NO_OVERLAY, null);
+			nodes.submitModelPart(part, pose, Glow.now(skin.solid), glow ? FULL : light, OverlayTexture.NO_OVERLAY, null);
+			if (glow) nodes.order(1).submitModelPart(part, pose, Glow.now(skin.glow), FULL, OverlayTexture.NO_OVERLAY, null);
 			pose.popPose();
 		}
 	}

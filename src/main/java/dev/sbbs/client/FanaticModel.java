@@ -25,9 +25,9 @@ import org.joml.Matrix4f;
 public class FanaticModel extends RenderLayer<EndermanRenderState, EndermanModel<EndermanRenderState>> {
 
 	public static final Identifier SKIN = id("fanatic");
-	private static final RenderType EYES = RenderTypes.eyes(id("fanatic_eyes"));
+	private static final RenderType EYES = Glow.eyes(id("fanatic_eyes"));
 	private static final RenderType CLOTH = RenderTypes.entityCutout(id("fanatic_parts"));
-	private static final RenderType GLOW = RenderTypes.eyes(id("fanatic_parts"));
+	private static final RenderType GLOW = Glow.eyes(id("fanatic_parts"));
 	private static final int FULL = 0xF000F0;
 	private static final int STONES = 8;
 
@@ -110,37 +110,37 @@ public class FanaticModel extends RenderLayer<EndermanRenderState, EndermanModel
 
 		pose.pushPose();
 		model.head.translateAndRotate(pose);
-		nodes.submitModelPart(hood, pose, CLOTH, light, overlay, null);
+		nodes.submitModelPart(hood, pose, Glow.now(CLOTH), light, overlay, null);
 		// A crown of stones turning above the hood.
 		for (int i = 0; i < STONES; i++) {
 			float angle = age * 0.06f + i * (float) (Math.PI * 2 / STONES);
 			pose.pushPose();
 			pose.translate(Math.cos(angle) * 6.5f / 16, (-13.5f + Math.sin(age * 0.12f + i * 1.6f) * 0.9f) / 16,
 				Math.sin(angle) * 6.5f / 16);
-			nodes.submitModelPart(stone, pose, CLOTH, FULL, overlay, null);
-			nodes.order(1).submitModelPart(stone, pose, GLOW, FULL, overlay, null);
+			nodes.submitModelPart(stone, pose, Glow.now(CLOTH), FULL, overlay, null);
+			nodes.order(1).submitModelPart(stone, pose, Glow.now(GLOW), FULL, overlay, null);
 			pose.popPose();
 		}
 		pose.popPose();
 
 		pose.pushPose();
 		model.body.translateAndRotate(pose);
-		nodes.submitModelPart(mantle, pose, CLOTH, light, overlay, null);
-		nodes.submitModelPart(sigil, pose, CLOTH, FULL, overlay, null);
-		nodes.order(1).submitModelPart(sigil, pose, GLOW, FULL, overlay, null);
+		nodes.submitModelPart(mantle, pose, Glow.now(CLOTH), light, overlay, null);
+		nodes.submitModelPart(sigil, pose, Glow.now(CLOTH), FULL, overlay, null);
+		nodes.order(1).submitModelPart(sigil, pose, Glow.now(GLOW), FULL, overlay, null);
 
 		float sway = (float) Math.sin(age * 0.09f) * 0.07f;
 		pose.pushPose();
 		pose.translate(0, 11.5f / 16, -3.2f / 16);
 		pose.mulPose(new Matrix4f().rotationX(-0.1f + sway));
-		nodes.submitModelPart(front, pose, CLOTH, light, overlay, null);
+		nodes.submitModelPart(front, pose, Glow.now(CLOTH), light, overlay, null);
 		// The rune on it lights itself.
-		nodes.order(1).submitModelPart(front.getChild("rune"), pose, GLOW, FULL, overlay, null);
+		nodes.order(1).submitModelPart(front.getChild("rune"), pose, Glow.now(GLOW), FULL, overlay, null);
 		pose.popPose();
 		pose.pushPose();
 		pose.translate(0, 11 / 16f, 2.4f / 16);
 		pose.mulPose(new Matrix4f().rotationX(0.16f - sway));
-		nodes.submitModelPart(back, pose, CLOTH, light, overlay, null);
+		nodes.submitModelPart(back, pose, Glow.now(CLOTH), light, overlay, null);
 		pose.popPose();
 
 		// Two blades circling, points down.
@@ -150,18 +150,18 @@ public class FanaticModel extends RenderLayer<EndermanRenderState, EndermanModel
 			pose.translate(Math.cos(angle) * 12 / 16, (6 + Math.sin(age * 0.1f + i * 3) * 1.5f) / 16,
 				Math.sin(angle) * 12 / 16);
 			pose.mulPose(new Matrix4f().rotationY(-angle).rotateZ((float) Math.PI));
-			nodes.submitModelPart(blade, pose, CLOTH, FULL, overlay, null);
-			nodes.order(1).submitModelPart(blade.getChild("point"), pose, GLOW, FULL, overlay, null);
+			nodes.submitModelPart(blade, pose, Glow.now(CLOTH), FULL, overlay, null);
+			nodes.order(1).submitModelPart(blade.getChild("point"), pose, Glow.now(GLOW), FULL, overlay, null);
 			pose.popPose();
 		}
 		pose.popPose();
 
-		nodes.order(1).submitModelPart(model.head, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.body, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.rightArm, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.leftArm, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.rightLeg, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.leftLeg, pose, EYES, FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.head, pose, Glow.now(EYES), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.body, pose, Glow.now(EYES), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.rightArm, pose, Glow.now(EYES), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.leftArm, pose, Glow.now(EYES), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.rightLeg, pose, Glow.now(EYES), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.leftLeg, pose, Glow.now(EYES), FULL, overlay, null);
 	}
 
 	private static Identifier id(String name) {

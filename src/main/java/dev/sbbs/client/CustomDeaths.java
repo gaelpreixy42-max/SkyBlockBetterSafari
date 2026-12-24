@@ -29,7 +29,10 @@ final class CustomDeaths {
 		SVEN(1900),
 		BLOODFIEND(1900),
 		/** Short: ghouls die by the dozen. */
-		GHOUL(900);
+		GHOUL(900),
+		ZEALOT(900),
+		CRIMSON(1000),
+		LAPIS(900);
 
 		final long millis;
 
@@ -60,6 +63,9 @@ final class CustomDeaths {
 			case SVEN -> howl(feet, tier, t, seed);
 			case BLOODFIEND -> bats(feet, tier, t, seed);
 			case GHOUL -> ghoul(feet, tier, t, seed);
+			case ZEALOT -> portal(feet, tier, t, seed);
+			case CRIMSON -> eruption(feet, tier, t, seed);
+			case LAPIS -> shatter(feet, tier, t, seed);
 			case BASIC -> {
 			}
 		}
@@ -509,6 +515,72 @@ final class CustomDeaths {
 				if (last != null) Gizmos.line(last, at, argb(fade * (1 - i / 13.0), colour), 4f);
 				last = at;
 			}
+		}
+	}
+
+	/** A Zealot: a portal's square frame opens under it and draws it in as green sparks. */
+	private static void portal(Vec3 feet, int kind, double t, int seed) {
+		int green = kind == 2 ? 0xFF4A30 : kind == 3 ? 0x70F8FF : 0x48F0A0;
+		// The Special one leaves in a burst of gold besides.
+		if (kind == 3) {
+			double out = easeOut(t);
+			sphere(feet.add(0, 1.4, 0), 0.3 + out * 2.6, t * 5, argb(1 - out, 0xF6D458), (float) (1 + 5 * (1 - out)));
+		}
+		double fade = t < 0.6 ? 1 : (1 - t) / 0.4;
+		for (int ring = 0; ring < 2; ring++) {
+			double reach = (1.2 - ring * 0.4) * easeOut(t * 2.5);
+			double turn = TURN / 8 + t * (ring == 0 ? 2 : -3);
+			for (int k = 0; k < 4; k++) {
+				Gizmos.line(around(feet, turn + k * TURN / 4, reach, 0.06), around(feet, turn + (k + 1) * TURN / 4, reach, 0.06),
+					argb(fade, ring == 0 ? green : 0x8A2BE2), 4f);
+			}
+		}
+		for (int i = 0; i < 12; i++) {
+			double s = Math.min(1, t * (1.1 + (i % 3) * 0.25));
+			double a = i * 2.4 + seed + s * 6;
+			Vec3 head = around(feet, a, 0.9 * (1 - s), 2.4 * (1 - s) * (0.5 + Math.abs(noise(i, seed, 1)) * 0.5) + 0.1);
+			Gizmos.line(head, head.add(0, 0.22 * (1 - s) + 0.04, 0), argb(1 - s * s, i % 3 == 0 ? 0xE0FFF0 : green), 4f);
+		}
+	}
+
+	/** Fire of the Crimson Isle: the ground cracks, a spout goes up, and embers rain. The cube's is wider. */
+	private static void eruption(Vec3 feet, int kind, double t, int seed) {
+		double wide = kind == 2 ? 1.6 : 1;
+		double fade = 1 - t;
+		for (int i = 0; i < 7; i++) {
+			double a = i * TURN / 7 + seed;
+			double reach = (0.8 + Math.abs(noise(i, seed, 1))) * wide * easeOut(t * 2);
+			Vec3 bend = around(feet, a + 0.3, reach * 0.55, 0.05);
+			Gizmos.line(feet.add(0, 0.05, 0), bend, argb(fade, 0xFF6A10), 4f);
+			Gizmos.line(bend, around(feet, a, reach, 0.05), argb(fade, 0xFFA020), 2.5f);
+		}
+		if (t < 0.55) {
+			double high = easeOut(t / 0.55) * 2.6 * wide;
+			Gizmos.line(feet, feet.add(0, high, 0), argb(1 - t / 0.55, 0xFFE070), 10f);
+		}
+		for (int i = 0; i < 16; i++) {
+			double a = i * TURN / 16 + seed;
+			double far = easeOut(t) * (0.5 + Math.abs(noise(i, seed, 2)) * 1.6) * wide;
+			double y = Math.max(0.06, 0.6 + t * 5 * (0.4 + Math.abs(noise(i, seed, 3)) * 0.6) - t * t * 6);
+			Vec3 at = around(feet, a, far, y);
+			Gizmos.line(at, at.add(0, 0.14, 0), argb(1 - t * t, i % 3 == 0 ? 0xFFE070 : 0xFF6A10), 5f);
+		}
+	}
+
+	/** A Lapis Zombie, in red a Redstone Piglin, in green an Emerald Slime, in diamond the miners, in violet and sea green those of the End: it breaks into splinters that fly out and fall, over a ring of dust. */
+	private static void shatter(Vec3 feet, int kind, double t, int seed) {
+		int light = kind == 6 ? 0x50FFC0 : kind == 5 ? 0xB050FF : kind == 4 ? 0x70F0FF : kind == 3 ? 0x50FF90 : kind == 2 ? 0xFF2818 : 0x58B0FF;
+		int dark = kind == 6 ? 0x1E5A48 : kind == 5 ? 0x4A1C78 : kind == 4 ? 0x2A9CC0 : kind == 3 ? 0x17A84A : kind == 2 ? 0x8A0C06 : 0x2450C8;
+		int fleck = kind == 6 ? 0xE0FFF4 : kind == 5 ? 0xECD0FF : kind == 4 ? 0xFFC040 : kind == 3 ? 0xE0FFE8 : kind == 2 ? 0xFFB090 : 0xE8C048;
+		circle(feet, 0.2 + easeOut(t) * 1.4, 0.05, argb(1 - t, light), 3f);
+		for (int i = 0; i < 16; i++) {
+			double a = i * 2.4 + seed;
+			double far = easeOut(t) * (0.6 + Math.abs(noise(i, seed, 1)) * 1.1);
+			double start = 0.3 + Math.abs(noise(i, seed, 2)) * 1.6;
+			double y = Math.max(0.06, start + t * 2.2 * Math.abs(noise(i, seed, 3)) - t * t * 3);
+			Vec3 at = around(feet, a, far, y);
+			Vec3 tip = around(feet, a, far + 0.12, y + 0.18 * (1 - t));
+			Gizmos.line(at, tip, argb(1 - t * t, i % 5 == 0 ? fleck : i % 2 == 0 ? dark : light), 6f);
 		}
 	}
 

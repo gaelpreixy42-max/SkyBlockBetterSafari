@@ -58,17 +58,21 @@ public final class DeathBurst {
 			bursts.clear();
 			done.clear();
 		}
-		if (client.player == null || level == null || !ConfigManager.get().mobs.deathBurst || !SafariLocation.inSkyBlock()) return;
+		var mobSettings = ConfigManager.get().mobs;
+		if (client.player == null || level == null || !(mobSettings.deathBurst || mobSettings.mobSounds)
+			|| !SafariLocation.inSkyBlock()) return;
 		for (Entity entity : level.entitiesForRendering()) {
 			if (!(entity instanceof LivingEntity mob) || mob instanceof ArmorStand
 				// Of the players, only the Bloodfiend, which the server dresses up as one.
 				|| mob instanceof Player && VoidlingAura.modelOf(mob) < VoidlingFlag.BLOODFIEND
 				|| !mob.isDeadOrDying() || !done.add(mob)) continue;
-			// The Extremist's aura has its death already.
-			if (VoidlingAura.owns(mob) || mob.isInvisible()) continue;
+			if (mob.isInvisible()) continue;
 			var lord = WitherLords.of(mob);
 			if (mob.distanceTo(client.player) > (lord != null ? BOSS_RANGE : RANGE)
-				|| !client.player.hasLineOfSight(mob) || bursts.size() >= MOST) continue;
+				|| !client.player.hasLineOfSight(mob)) continue;
+			MobSounds.death(mob, VoidlingAura.modelOf(mob), lord != null);
+			// The Extremist's aura has its death already.
+			if (VoidlingAura.owns(mob) || !mobSettings.deathBurst || bursts.size() >= MOST) continue;
 			CustomDeaths.Style style = CustomDeaths.Style.BASIC;
 			int tier = 0;
 			int model = VoidlingAura.modelOf(mob);
@@ -78,6 +82,26 @@ public final class DeathBurst {
 				style = CustomDeaths.Style.EXTREMIST;
 			} else if (model == VoidlingFlag.FANATIC) {
 				style = CustomDeaths.Style.FANATIC;
+			} else if (model >= VoidlingFlag.DEFENDER) {
+				style = CustomDeaths.Style.LAPIS;
+				tier = 5 + model - VoidlingFlag.DEFENDER;
+			} else if (model >= VoidlingFlag.MINER) {
+				style = CustomDeaths.Style.LAPIS;
+				tier = 4;
+			} else if (model >= VoidlingFlag.EMERALD) {
+				style = CustomDeaths.Style.LAPIS;
+				tier = 3;
+			} else if (model >= VoidlingFlag.REDSTONE) {
+				style = CustomDeaths.Style.LAPIS;
+				tier = 2;
+			} else if (model >= VoidlingFlag.LAPIS) {
+				style = CustomDeaths.Style.LAPIS;
+			} else if (model >= VoidlingFlag.FLAMING_SPIDER) {
+				style = CustomDeaths.Style.CRIMSON;
+				tier = model - VoidlingFlag.FLAMING_SPIDER + 1;
+			} else if (model >= VoidlingFlag.ZEALOT) {
+				style = CustomDeaths.Style.ZEALOT;
+				tier = model - VoidlingFlag.ZEALOT + 1;
 			} else if (model >= VoidlingFlag.GHOUL) {
 				style = CustomDeaths.Style.GHOUL;
 				tier = model - VoidlingFlag.GHOUL + 1;

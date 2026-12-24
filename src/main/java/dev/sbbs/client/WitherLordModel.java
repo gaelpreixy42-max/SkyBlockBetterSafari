@@ -43,8 +43,8 @@ public class WitherLordModel extends RenderLayer<WitherRenderState, WitherBossMo
 	public WitherLordModel(RenderLayerParent<WitherRenderState, WitherBossModel> parent) {
 		super(parent);
 		for (Lord lord : Lord.values()) {
-			skins.put(lord, new Skin(RenderTypes.eyes(id(lord.file + "_eyes")),
-				RenderTypes.entityCutout(id(lord.file + "_parts")), RenderTypes.eyes(id(lord.file + "_parts"))));
+			skins.put(lord, new Skin(Glow.eyes(id(lord.file + "_eyes")),
+				RenderTypes.entityCutout(id(lord.file + "_parts")), Glow.eyes(id(lord.file + "_parts"))));
 		}
 		MeshDefinition solidMesh = new MeshDefinition();
 		MeshDefinition litMesh = new MeshDefinition();
@@ -175,7 +175,7 @@ public class WitherLordModel extends RenderLayer<WitherRenderState, WitherBossMo
 
 		// The veins and eyes of the wither's own shape.
 		for (String name : new String[] {"center_head", "left_head", "right_head", "shoulders", "ribcage", "tail"}) {
-			nodes.order(1).submitModelPart(wither.getChild(name), pose, skin.eyes, FULL, OverlayTexture.NO_OVERLAY, null);
+			nodes.order(1).submitModelPart(wither.getChild(name), pose, Glow.now(skin.eyes), FULL, OverlayTexture.NO_OVERLAY, null);
 		}
 
 		pose.pushPose();
@@ -255,8 +255,8 @@ public class WitherLordModel extends RenderLayer<WitherRenderState, WitherBossMo
 		}
 
 		void part(Piece part) {
-			nodes.submitModelPart(part.solid, pose, skin.solid, light, OverlayTexture.NO_OVERLAY, null);
-			nodes.order(1).submitModelPart(part.lit, pose, skin.glow, FULL, OverlayTexture.NO_OVERLAY, null);
+			nodes.submitModelPart(part.solid, pose, Glow.now(skin.solid), light, OverlayTexture.NO_OVERLAY, null);
+			nodes.order(1).submitModelPart(part.lit, pose, Glow.now(skin.glow), FULL, OverlayTexture.NO_OVERLAY, null);
 		}
 	}
 

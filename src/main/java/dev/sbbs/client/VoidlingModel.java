@@ -28,6 +28,11 @@ public class VoidlingModel extends RenderLayer<EndermanRenderState, EndermanMode
 	private static final RenderType EYES = RenderTypes.eyes(id("voidling_eyes"));
 	private static final RenderType HORN = RenderTypes.entityCutout(id("voidling_parts"));
 	private static final RenderType GLOW = RenderTypes.eyes(id("voidling_parts"));
+	/** The frames of its living light, and how many ticks each one stays. */
+	private static final int FRAMES = 24;
+	private static final float FRAME_TICKS = 1.6f;
+	private static final RenderType[] EYE_FRAMES = frames("voidling_eyes_");
+	private static final RenderType[] GLOW_FRAMES = frames("voidling_glow_");
 	/** The light of something that lights itself. */
 	private static final int FULL = 0xF000F0;
 	private static final int SHARDS = 5;
@@ -112,7 +117,7 @@ public class VoidlingModel extends RenderLayer<EndermanRenderState, EndermanMode
 		model.head.translateAndRotate(pose);
 		nodes.submitModelPart(horns, pose, HORN, light, overlay, null);
 		nodes.submitModelPart(crown, pose, HORN, FULL, overlay, null);
-		nodes.order(1).submitModelPart(crown, pose, GLOW, FULL, overlay, null);
+		nodes.order(1).submitModelPart(crown, pose, glow(age), FULL, overlay, null);
 		pose.popPose();
 
 		pose.pushPose();
@@ -124,30 +129,50 @@ public class VoidlingModel extends RenderLayer<EndermanRenderState, EndermanMode
 		pose.translate(0, 4.5f / 16, -2.2f / 16);
 		pose.scale(1 + beat * 0.18f, 1 + beat * 0.18f, 0.6f);
 		nodes.submitModelPart(core, pose, HORN, FULL, overlay, null);
-		nodes.order(1).submitModelPart(core, pose, GLOW, FULL, overlay, null);
+		nodes.order(1).submitModelPart(core, pose, glow(age), FULL, overlay, null);
 		pose.popPose();
 
 		// A wheel of shards turning behind the back.
 		for (int i = 0; i < SHARDS; i++) {
 			float angle = age * 0.035f + i * (float) (Math.PI * 2 / SHARDS);
 			pose.pushPose();
-			pose.translate(Math.cos(angle) * 14 / 16, (1 + Math.sin(angle) * 12 + Math.sin(age * 0.1f + i) * 0.8f) / 16,
-				7f / 16);
+			pose.translate(Math.cos(angle) * 8 / 16, (1 + Math.sin(angle) * 9 + Math.sin(age * 0.1f + i) * 0.6f) / 16,
+				5.5f / 16);
+			pose.scale(0.75f, 0.75f, 0.75f);
 			// Each points outwards from the middle of the wheel.
 			pose.mulPose(new org.joml.Matrix4f().rotationZ(angle + (float) (Math.PI / 2)));
 			nodes.submitModelPart(shard, pose, HORN, FULL, overlay, null);
-			nodes.order(1).submitModelPart(shard, pose, GLOW, FULL, overlay, null);
+			nodes.order(1).submitModelPart(shard, pose, glow(age), FULL, overlay, null);
 			pose.popPose();
 		}
 		pose.popPose();
 
 		// The skin's own light: the veins and the eyes.
-		nodes.order(1).submitModelPart(model.head, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.body, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.rightArm, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.leftArm, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.rightLeg, pose, EYES, FULL, overlay, null);
-		nodes.order(1).submitModelPart(model.leftLeg, pose, EYES, FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.head, pose, eyes(age), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.body, pose, eyes(age), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.rightArm, pose, eyes(age), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.leftArm, pose, eyes(age), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.rightLeg, pose, eyes(age), FULL, overlay, null);
+		nodes.order(1).submitModelPart(model.leftLeg, pose, eyes(age), FULL, overlay, null);
+	}
+
+	private static RenderType[] frames(String name) {
+		RenderType[] frames = new RenderType[FRAMES];
+		for (int i = 0; i < FRAMES; i++) frames[i] = RenderTypes.eyes(id(name + i));
+		return frames;
+	}
+
+	private static int frame(float age) {
+		return Math.floorMod((int) (age / FRAME_TICKS), FRAMES);
+	}
+
+	/** The light over its skin at this moment: moving, unless the setting holds it still. */
+	static RenderType eyes(float age) {
+		return ConfigManager.get().mobs.animatedTextures ? EYE_FRAMES[frame(age)] : EYES;
+	}
+
+	private static RenderType glow(float age) {
+		return ConfigManager.get().mobs.animatedTextures ? GLOW_FRAMES[frame(age)] : GLOW;
 	}
 
 	private static Identifier id(String name) {

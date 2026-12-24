@@ -1,5 +1,6 @@
 package dev.sbbs.mixin;
 
+import dev.sbbs.client.CrimsonModels;
 import dev.sbbs.client.TarantulaModel;
 import net.minecraft.client.model.monster.spider.SpiderModel;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -10,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Gives the Tarantula Broodfather its extra pieces; other spiders are left alone. */
+/** Gives the Tarantula Broodfather and the Flaming Spider their pieces; other spiders are left alone. */
 @Mixin(SpiderRenderer.class)
 public class TarantulaRendererMixin {
 
@@ -20,6 +21,8 @@ public class TarantulaRendererMixin {
 		at = @At("TAIL"))
 	private void sbbs$layer(CallbackInfo ci) {
 		((LayerAdderAccessor) this).sbbs$addLayer(new TarantulaModel(
+			(RenderLayerParent<LivingEntityRenderState, SpiderModel>) (Object) this));
+		((LayerAdderAccessor) this).sbbs$addLayer(new CrimsonModels.Spider(
 			(RenderLayerParent<LivingEntityRenderState, SpiderModel>) (Object) this));
 	}
 }

@@ -30,7 +30,7 @@ What the mod sends, and why: [PRIVACY.md](PRIVACY.md). MIT licence (see [LICENSE
 
 ## What it does
 
-- **Custom boss models** (slayers, Voidlings, wither lords) with their own death animations, a custom Wither Cloak and a Booster Cookie warning; every effect can be turned off
+- **Custom mob models** (slayers, wither lords, End, Crimson Isle and Deep Caverns mobs) with their own animations, glowing textures, sounds and death effects, a custom Wither Cloak and a Booster Cookie warning; every effect can be turned off
 - **Item list** on the right of any inventory, with a search bar and calculator; left click shows recipes, right click uses (**R**, **U**, **F** on any item)
 - **Smooth teleports** (on by default, each can be turned off): Aspect of the End, of the Void, of the Leech, etherwarp and Wither blades
 - Settings in two tabs (SkyBlock, Safari), with search and a Reset button per section
