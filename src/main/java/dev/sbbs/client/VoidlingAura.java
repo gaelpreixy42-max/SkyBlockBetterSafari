@@ -5,8 +5,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.gizmos.GizmoStyle;
-import net.minecraft.gizmos.Gizmos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -18,15 +16,11 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
-import static dev.sbbs.client.WitherCloak.argb;
-import static dev.sbbs.client.WitherCloak.around;
 import static dev.sbbs.client.WitherCloak.easeOut;
-import static dev.sbbs.client.WitherCloak.mix;
-import static dev.sbbs.client.WitherCloak.noise;
 
 /**
- * A void aura around the Voidling Extremists of the End: a rune circle under them, two strands
- * winding up the body, shards in orbit, a torn halo over the head, and an implosion when one dies.
+ * Finds the mobs SBBS dresses up, by their names, and keeps the aura of the Voidling Extremists of
+ * the End ({@link AuraLayer#extremist}).
  *
  * <p>It is decoration, not a finder. It is drawn only around a mob the player can see (the game's
  * own line of sight), never through walls, only nearby, and it moves nothing and says nothing.
@@ -65,10 +59,6 @@ public final class VoidlingAura {
 	private static final double FIND_RANGE = 64;
 	private static final long APPEAR_MILLIS = 600;
 	private static final long IMPLODE_MILLIS = 700;
-	private static final double TURN = Math.PI * 2;
-	private static final int VOID = 0x8A2BE2;
-	private static final int GLOW = 0xE879F9;
-	private static final int DEEP = 0x2A0A4A;
 
 	private static final class Seen {
 		long first;
@@ -388,7 +378,7 @@ public final class VoidlingAura {
 	}
 
 	public static void register() {
-		LevelRenderEvents.BEFORE_GIZMOS.register(VoidlingAura::render);
+		LevelRenderEvents.COLLECT_SUBMITS.register(VoidlingAura::render);
 	}
 
 	private static void render(LevelRenderContext context) {
@@ -396,6 +386,7 @@ public final class VoidlingAura {
 		Minecraft client = Minecraft.getInstance();
 		float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		long now = System.currentTimeMillis();
+		Vec3 camera = context.levelState().cameraRenderState.pos;
 		for (Iterator<Map.Entry<LivingEntity, Seen>> all = mobs.entrySet().iterator(); all.hasNext(); ) {
 			var entry = all.next();
 			LivingEntity mob = entry.getKey();
@@ -416,96 +407,13 @@ public final class VoidlingAura {
 				}
 				continue;
 			}
-			if (!seen.visible || seen.first == 0) continue;
-			aura(mob.getPosition(partial), now - seen.first, mob.getId());
-		}
-	}
-
-	private static void aura(Vec3 feet, long age, int id) {
-		double open = easeOut(age / (double) APPEAR_MILLIS);
-		double time = (age + id * 137L % 5000) / 1000.0;
-		double pulse = 0.5 + 0.5 * Math.sin(time * 4);
-		runes(feet, time, 1.15 * open, open);
-
-		// Two strands winding up the body, bright at their head and fading behind.
-		for (int strand = 0; strand < 2; strand++) {
-			double head = (time * 0.55 + strand * 0.5) % 1.0;
-			Vec3 last = null;
-			for (int i = 0; i <= 26; i++) {
-				double t = head - i * 0.022;
-				if (t < 0) break;
-				double angle = t * TURN * 2.2 + time * 1.4 + strand * Math.PI;
-				Vec3 at = around(feet, angle, (0.75 - 0.25 * Math.sin(t * Math.PI)) * open, t * 3.1);
-				if (last != null) {
-					double tail = 1 - i / 27.0;
-					Gizmos.line(last, at, argb(open * tail, mix(VOID, GLOW, tail)), (float) (1 + 3.5 * tail));
-				}
-				last = at;
-			}
-		}
-
-		// Shards in orbit, tilted as they go.
-		for (int i = 0; i < 4; i++) {
-			double angle = -time * 1.6 + i * TURN / 4;
-			Vec3 heart = around(feet, angle, 1.0 * open, 1.5 + 0.35 * Math.sin(time * 2.1 + i * 1.9));
-			shard(heart, angle + time * 3, 0.22 * open, open);
-		}
-
-		// A torn halo over the head.
-		double radius = 0.45 * open + 0.04 * pulse;
-		for (int i = 0; i < 20; i++) {
-			double from = time * 2.4 + i * TURN / 20;
-			if (i % 5 == 4) continue;
-			double a = 3.35 + 0.07 * noise(i, (long) (time * 8), id);
-			double b = 3.35 + 0.07 * noise(i + 1, (long) (time * 8), id);
-			Gizmos.line(around(feet, from, radius, a), around(feet, from + TURN / 20, radius, b),
-				argb(open, mix(GLOW, 0xFFFFFF, pulse * 0.5)), 3f);
-		}
-
-		// Motes pulled up out of the ground.
-		for (int i = 0; i < 14; i++) {
-			double t = (time * (0.35 + (i % 5) * 0.06) + i * 0.173) % 1.0;
-			double angle = i * 2.4 + time * 0.5;
-			Vec3 at = around(feet, angle, 1.1 * (1 - t * 0.5), t * 2.8);
-			Gizmos.line(at, at.add(0, 0.05 + 0.16 * (1 - t), 0), argb(open * (1 - t), i % 3 == 0 ? GLOW : VOID), 3f);
-		}
-	}
-
-	/** Two turning rings and a six-pointed star between them, drawn just above the ground. */
-	private static void runes(Vec3 feet, double time, double radius, double strength) {
-		circle(feet, radius, 0.05, argb(strength, VOID), 3f);
-		circle(feet, radius * 0.72, 0.05, argb(strength * 0.8, GLOW), 1.5f);
-		for (int triangle = 0; triangle < 2; triangle++) {
-			double turn = (triangle == 0 ? time * 0.9 : -time * 0.9) + triangle * Math.PI / 3;
-			for (int k = 0; k < 3; k++) {
-				Gizmos.line(around(feet, turn + k * TURN / 3, radius * 0.72, 0.05),
-					around(feet, turn + (k + 1) * TURN / 3, radius * 0.72, 0.05), argb(strength * 0.85, triangle == 0 ? GLOW : VOID), 2f);
-			}
-		}
-		for (int i = 0; i < 16; i++) {
-			double angle = time * 0.35 + i * TURN / 16;
-			double out = i % 2 == 0 ? 1.18 : 1.09;
-			Gizmos.line(around(feet, angle, radius, 0.05), around(feet, angle, radius * out, 0.05), argb(strength, GLOW), 2f);
-		}
-	}
-
-	private static void shard(Vec3 heart, double turn, double size, double strength) {
-		if (size <= 0.02) return;
-		Vec3 top = heart.add(0, size, 0);
-		Vec3 bottom = heart.add(0, -size, 0);
-		Vec3 left = heart.add(Math.cos(turn) * size * 0.45, 0, Math.sin(turn) * size * 0.45);
-		Vec3 right = heart.add(-Math.cos(turn) * size * 0.45, 0, -Math.sin(turn) * size * 0.45);
-		Gizmos.rect(top, left, bottom, right, GizmoStyle.fill(argb(strength * 0.55, DEEP)));
-		int edge = argb(strength, GLOW);
-		Gizmos.line(top, left, edge, 1.8f);
-		Gizmos.line(left, bottom, edge, 1.8f);
-		Gizmos.line(bottom, right, edge, 1.8f);
-		Gizmos.line(right, top, edge, 1.8f);
-	}
-
-	private static void circle(Vec3 centre, double radius, double height, int colour, float width) {
-		for (int i = 0; i < 40; i++) {
-			Gizmos.line(around(centre, i * TURN / 40, radius, height), around(centre, (i + 1) * TURN / 40, radius, height), colour, width);
+			if (!seen.visible || seen.first == 0 || mob.isInvisible()) continue;
+			Vec3 feet = mob.getPosition(partial).subtract(camera);
+			AuraBrush brush = new AuraBrush(context.submitNodeCollector(), (float) feet.x, (float) feet.y, (float) feet.z);
+			brush.fade = (float) easeOut(Math.min(1, (now - seen.first) / (double) APPEAR_MILLIS));
+			// Its own clock, set apart from its neighbours'.
+			AuraLayer.extremist(brush, (now % 1_000_000) / 50f + mob.getId() * 37 % 100);
+			brush.flush();
 		}
 	}
 }

@@ -72,6 +72,10 @@ final class AuraBrush {
 			float bottom, int colour, float alpha) {
 		float c = (float) Math.cos(roll);
 		float s = (float) Math.sin(roll);
+		// Turned towards the camera from where the card stands, which matters when it is close.
+		float away = (float) Math.hypot(ox + x, oz + z);
+		float rx = away < 0.001f ? this.rx : -(oz + z) / away;
+		float rz = away < 0.001f ? this.rz : (ox + x) / away;
 		float[][] corners = new float[4][];
 		float[][] marks = {{-1, 1, 0, top}, {-1, -1, 0, bottom}, {1, -1, 1, bottom}, {1, 1, 1, top}};
 		for (int i = 0; i < 4; i++) {

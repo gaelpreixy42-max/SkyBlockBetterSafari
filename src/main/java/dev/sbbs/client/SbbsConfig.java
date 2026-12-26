@@ -1488,7 +1488,7 @@ public class SbbsConfig extends Config {
 		@Expose
 		public int etherwarpMillis = 50;
 
-		@ConfigOption(name = "SBBS Wither Cloak", desc = "Draw the Wither Cloak Sword's veil as six turning shards and a ring that shows the time left, in your accent colours, instead of the creepers.")
+		@ConfigOption(name = "SBBS Wither Cloak", desc = "Draw the Wither Cloak Sword's veil as six turning shards, ribbons of light and a seal whose ring shows the time left, in your accent colours, instead of the creepers.")
 		@ConfigEditorBoolean
 		@Expose
 		public boolean customWitherCloak = true;

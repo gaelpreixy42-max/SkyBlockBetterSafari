@@ -78,7 +78,8 @@ public class SculptModel extends RenderLayer<LivingEntityRenderState, EntityMode
 		int beast = kind - VoidlingFlag.BEAST;
 		if (beast >= 0 && beast < LOOKS.length) return LOOKS[beast];
 		int mini = kind - VoidlingFlag.MINI;
-		return mini >= 0 && mini < MINIS.length ? "mini_" + MINIS[mini] : null;
+		// The first five, the Revenant's, keep the pieces of MinibossModel.
+		return mini >= 5 && mini < MINIS.length ? "mini_" + MINIS[mini] : null;
 	}
 
 	/** The mob's own repainted skin. */

@@ -18,7 +18,7 @@ final class CustomDeaths {
 		MAXOR(1600),
 		STORM(1600),
 		GOLDOR(1800),
-		NECRON(2000),
+		NECRON(2500),
 		SERAPH(1900),
 		REVENANT(1900),
 		TARANTULA(1800),
@@ -349,14 +349,19 @@ final class CustomDeaths {
 		f.helix(2, gold, pale, 2, 4, 0.12f);
 	}
 
-	/** Necron: everything is drawn into a red star that then blows apart. */
+	/**
+	 * Necron: everything is drawn into a red star, lightning feeding it, which blows apart twice,
+	 * throws out his three skulls and leaves a column to the sky.
+	 */
 	private static void supernova(Fx f) {
-		int red = 0xE01C10, fire = 0xFFA040;
+		int red = 0xE01C10, fire = 0xFFA040, white = 0xFFF0C0;
 		float y = f.height * 0.55f;
-		f.sigil("cracks", 4.5f, red, fire);
-		if (f.t < 0.4f) {
-			float in = f.t / 0.4f, radius = 3.2f * (1 - in * in) + 0.3f;
-			f.b.card("glow", 0, y, 0, 0.5f + in, red, in);
+		float left = f.t < 0.75f ? 1 : (1 - f.t) / 0.25f;
+		f.sigil("cracks", 4.8f, red, fire);
+		f.b.flat("sun", 0.03f, 5.5f * f.out(0, 0.35f), -f.age * 0.03f, red, left * 0.8f);
+		if (f.t < 0.38f) {
+			float in = f.t / 0.38f, radius = 3.4f * (1 - in * in) + 0.3f;
+			f.b.card("glow", 0, y, 0, 0.6f + in, red, in);
 			f.b.card("ring", 0, y, 0, radius, red, 0.4f + 0.6f * in);
 			f.b.card("swirl", 0, y, 0, radius, radius, f.age * 0.6f, 0, 1, fire, in);
 			for (int i = 0; i < 30; i++) {
@@ -364,23 +369,29 @@ final class CustomDeaths {
 				float flat = (float) Math.sqrt(Math.max(0, 1 - up * up));
 				float far = 4.5f * (1 - in);
 				float dx = (float) Math.cos(a) * flat, dz = (float) Math.sin(a) * flat;
-				f.b.streak(dx * far, y + up * far, dz * far, dx * (far + 0.8f), y + up * (far + 0.8f), dz * (far + 0.8f),
-					0.06f, 0.01f, red, fire, in, 0);
+				f.b.streak(dx * far, y + up * far, dz * far, dx * (far + 0.9f), y + up * (far + 0.9f), dz * (far + 0.9f),
+					0.07f, 0.01f, red, fire, in, 0);
+			}
+			for (int i = 0; i < 3; i++) {
+				float a = i * TAU / 3 + f.seed;
+				f.bolt((float) Math.cos(a) * 3, 8, (float) Math.sin(a) * 3, 0, y, 0, 0.5f, i, red, white, 0.07f, in);
 			}
 			return;
 		}
-		f.nova(0.4f, y, 5.5f, red, fire);
-		f.wave(0.4f, 7, red);
-		f.wave(0.52f, 5, fire);
-		f.pillar(red, fire, 1.2f, 9);
-		f.burst("glow", 36, red, fire, 4.5f, 2.5f, 0.16f, 0);
-		f.burst("smoke", 14, 0x301018, 0x501820, 3, 1.5f, 0.5f, 0.05f);
-		for (int i = 0; i < 12; i++) {
-			float a = i * TAU / 12 + f.seed, far = f.out(0.4f, 0.5f) * (1.5f + 2 * f.rand(i, 2));
-			float high = f.wide * 0.5f * (1 - f.t) + 0.3f;
-			int frame = ((int) (f.age / 2) + i) % 4;
-			f.b.card("flame", (float) Math.cos(a) * far, high, (float) Math.sin(a) * far, high * 0.45f, high, 0, frame / 4f,
-				(frame + 1) / 4f, i % 2 == 0 ? red : fire, (1 - f.t) * 1.5f);
+		f.nova(0.38f, y, 5.5f, red, fire);
+		f.nova(0.55f, y, 4.5f, fire, white);
+		f.wave(0.38f, 7.5f, red);
+		f.wave(0.52f, 5.5f, fire);
+		f.pillar(red, white, 1.3f, 12);
+		f.burst("glow", 34, red, fire, 5, 2.8f, 0.16f, 0);
+		f.burst("smoke", 10, 0x301018, 0x501820, 3, 1.5f, 0.45f, 0.05f);
+		float out = f.out(0.38f, 0.6f);
+		for (int i = 0; i < 3; i++) {
+			float a = i * TAU / 3 + f.seed, far = out * 3.5f;
+			float x = (float) Math.cos(a) * far, z = (float) Math.sin(a) * far, high = y + out * 2;
+			f.b.streak(x * 0.4f, y, z * 0.4f, x, high, z, 0.02f, 0.2f, red, fire, 0, left);
+			f.b.card("glow", x, high, z, 0.6f, red, left);
+			f.b.card("skull", x, high, z, 0.4f, white, left);
 		}
 	}
 

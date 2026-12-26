@@ -264,6 +264,9 @@ public class MinibossModel extends RenderLayer<LivingEntityRenderState, EntityMo
 		float z = at.backZ;
 		switch (which) {
 			case 0 -> {
+				shoulders(draw, 0.75f);
+				heart(draw, age, 0.9f);
+				tatter(draw, age);
 				for (int side = -1; side <= 1; side += 2) {
 					for (int i = 0; i < 5; i++) {
 						draw.solid("link", side * (4.4f - i * 0.9f), 1 + i * 1.6f, -2.6f, 1.2f,
@@ -272,24 +275,43 @@ public class MinibossModel extends RenderLayer<LivingEntityRenderState, EntityMo
 				}
 			}
 			case 1 -> {
-				shoulders(draw, 1.1f);
+				shoulders(draw, 1.25f);
 				sword(draw, 0.6f, 1.2f);
+				// Its hilt stands up over the shoulder, to be seen from in front.
+				hilt(draw, 1);
+				breastplate(draw);
+				heart(draw, age, 1);
+				tatter(draw, age);
 			}
 			case 2 -> {
 				draw.solid("rock", 5.4f, 0, 0, 1.9f, new Matrix4f().rotationY(0.5f).rotateZ(0.4f));
 				draw.solid("rock", 6.8f, 2.6f, 0.6f, 1.1f, new Matrix4f().rotationX(0.6f));
 				draw.glow("gem", 5.8f, -1.6f, -1.8f, 1.3f, new Matrix4f());
 				spikes(draw, at, 3, 1.3f);
+				// Lumps of the same growth breaking out elsewhere.
+				draw.solid("rock", -5, 0.2f, 0, 1.1f, new Matrix4f().rotationY(-0.7f).rotateZ(-0.3f));
+				draw.glow("shard", -5.6f, -2, 0, 0.9f, new Matrix4f().rotationZ(-0.5f));
+				draw.glow("gem", 1.6f, 4.5f, -2.5f, 1.1f + 0.2f * (float) Math.sin(age * 0.2f), new Matrix4f().rotationZ(0.6f));
+				draw.glow("gem", -2.2f, 8, -2.4f, 0.8f, new Matrix4f().rotationZ(TURN / 8));
+				tatter(draw, age);
 			}
 			case 3 -> {
 				shoulders(draw, 1.3f);
 				sword(draw, 0.65f, 1.3f);
 				sword(draw, -0.65f, 1.3f);
+				hilt(draw, 1);
+				hilt(draw, -1);
+				breastplate(draw);
+				heart(draw, age, 1.3f);
+				tatter(draw, age);
 			}
 			case 4 -> {
 				shoulders(draw, 1.3f);
 				spikes(draw, at, 5, 1);
 				wings(draw, at, age, "blade");
+				breastplate(draw);
+				heart(draw, age, 1.7f);
+				tatter(draw, age);
 			}
 			case 5 -> {
 				for (int i = 0; i < 6; i++) {
@@ -350,6 +372,32 @@ public class MinibossModel extends RenderLayer<LivingEntityRenderState, EntityMo
 			}
 			default -> wings(draw, at, age, "shard");
 		}
+	}
+
+	/** The light beating in its chest. */
+	private static void heart(Draw draw, float age, float size) {
+		float beat = Math.max(0, (float) Math.sin(age * 0.22f));
+		draw.glow("gem", 0, 3.6f, -2.9f, size * (1 + 0.25f * beat), new Matrix4f().rotationZ(TURN / 8));
+	}
+
+	/** Two plates of bone over the ribs, either side of the heart. */
+	private static void breastplate(Draw draw) {
+		for (int side = -1; side <= 1; side += 2) {
+			draw.solid("plate", side * 2.3f, 1.8f, -1.6f, 0.85f, new Matrix4f().rotationZ(side * 0.35f));
+		}
+	}
+
+	/** A torn cloth hanging from the belt. */
+	private static void tatter(Draw draw, float age) {
+		draw.solid("cloth", 0, 10.4f, -2.7f, 0.6f, new Matrix4f().rotationX(-0.08f + (float) Math.sin(age * 0.09f) * 0.04f));
+	}
+
+	/** The grip and guard of a sword worn on the back, above a shoulder. */
+	private static void hilt(Draw draw, int side) {
+		Matrix4f lean = new Matrix4f().rotationZ(side * 0.6f);
+		draw.solid("blade", side * 5.2f, -1.4f, 3.2f, 0.55f, lean);
+		draw.solid("guard", side * 5.2f, -1.4f, 3.2f, 1.1f, lean);
+		draw.glow("gem", side * 7.4f, -4.6f, 3.2f, 0.9f, new Matrix4f().rotationZ(TURN / 8));
 	}
 
 	/** What circles it. */

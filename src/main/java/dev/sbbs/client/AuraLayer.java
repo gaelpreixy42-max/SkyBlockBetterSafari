@@ -106,6 +106,14 @@ public class AuraLayer extends RenderLayer<LivingEntityRenderState, EntityModel<
 		// The mob's feet, seen from the camera; drawn from there with the world's own axes, so that the
 		// aura neither grows with the model nor turns with it.
 		Vector3f feet = pose.last().pose().transformPosition(new Vector3f(0, 1.501f, 0));
+		if (state instanceof WitherLordFlag lord && lord.sbbs$lord() == WitherLords.Lord.NECRON) {
+			AuraBrush brush = new AuraBrush(nodes, feet.x, feet.y, feet.z);
+			brush.fade = fade;
+			necron(brush, state.ageInTicks);
+			brush.flush();
+			return;
+		}
+
 		float wide = Math.max(0.55f, Math.min(5, state.boundingBoxWidth * 0.95f)) * aura.reach;
 		float tall = Math.max(1, Math.min(6, state.boundingBoxHeight)) * (aura.reach > 1.3f ? 1.2f : 1);
 		float age = state.ageInTicks;
@@ -119,6 +127,91 @@ public class AuraLayer extends RenderLayer<LivingEntityRenderState, EntityModel<
 		for (int i = 0; i < aura.ribbons; i++) ribbon(brush, aura, i, wide, tall, grain, age);
 		if (aura.bolts) bolts(brush, aura, wide, tall, age);
 		brush.flush();
+	}
+
+	/**
+	 * The Voidling Extremist's own, drawn by {@link VoidlingAura}: the void's aura, and with it two
+	 * strands winding up the body, great shards in orbit and a halo of runes over the head.
+	 */
+	static void extremist(AuraBrush brush, float age) {
+		float wide = 0.9f;
+		float tall = 2.9f;
+		ground(brush, VOID, wide, age);
+		// Fainter than on others: the great shards are there too, and the body must stay readable.
+		float open = brush.fade;
+		brush.fade = open * 0.55f;
+		rising(brush, VOID, wide, tall, 1, age);
+		brush.fade = open;
+		ribbon(brush, VOID, 0, wide, tall, 1, age);
+		ribbon(brush, VOID, 1, wide, tall, 1, age);
+
+		for (int strand = 0; strand < 2; strand++) {
+			float head = (age * 0.022f + strand * 0.5f) % 1;
+			float[] before = null;
+			for (int i = 0; i <= 22; i++) {
+				float t = head - i * 0.022f;
+				if (t < 0) break;
+				float a = t * TAU * 2.2f + age * 0.07f + strand * TAU / 2;
+				float r = 0.75f - 0.25f * (float) Math.sin(t * Math.PI);
+				float left = 1 - i / 23f;
+				float[] here = {(float) Math.cos(a) * r, t * 3.1f, (float) Math.sin(a) * r, 0.11f * left, left};
+				if (before != null) brush.strip(before, here, VOID.main, VOID.hot, 1);
+				else brush.card("glow", here[0], here[1], here[2], 0.22f, VOID.main, 0.9f);
+				before = here;
+			}
+		}
+
+		for (int i = 0; i < 4; i++) {
+			float a = -age * 0.08f + i * TAU / 4;
+			float x = (float) Math.cos(a) * 1.15f;
+			float z = (float) Math.sin(a) * 1.15f;
+			float y = 1.5f + 0.35f * (float) Math.sin(age * 0.105f + i * 1.9f);
+			float tip = (float) Math.sin(age * 0.06f + i) * 0.3f;
+			brush.card("glow", x, y, z, 0.36f, VOID.main, 0.7f);
+			brush.card("shard", x, y, z, 0.17f, 0.36f, tip, 0, 1, VOID.main, 1);
+			brush.card("shard", x, y, z, 0.08f, 0.2f, tip, 0, 1, VOID.hot, 1);
+		}
+
+		float beat = 0.5f + 0.5f * (float) Math.sin(age * 0.2f);
+		brush.flat("ring", 3.35f, 0.55f + 0.04f * beat, 0, VOID.main, 1);
+		brush.flat("runes", 3.36f, 0.62f, age * 0.09f, VOID.hot, 0.8f + 0.2f * beat);
+		brush.card("glow", 0, 3.35f, 0, 0.45f, 0.2f, 0, 0, 1, VOID.main, 0.5f + 0.3f * beat);
+	}
+
+	/**
+	 * Necron's own, the greatest of the four: a wider seal with a second one turning over it, three
+	 * skulls circling as his three heads, red lightning, three ribbons and a burning crown. Kept
+	 * open in the middle, so that he stays easy to see.
+	 */
+	private static void necron(AuraBrush brush, float age) {
+		float wide = 1.45f;
+		float tall = 3.6f;
+		float beat = 0.5f + 0.5f * (float) Math.sin(age * 0.16f);
+		int red = WITHER.main;
+		int fire = WITHER.hot;
+
+		brush.flat("sun", 0.03f, wide * 1.9f, -age * 0.008f, red, 0.6f);
+		ground(brush, new Aura("cracks", red, fire, Rise.EMBERS, 0, false, 1), wide, age);
+		brush.flat("runes", 0.06f, wide * 1.65f, age * 0.022f, fire, 0.45f + 0.25f * beat);
+
+		rising(brush, WITHER, wide, tall, 1.1f, age);
+		for (int i = 0; i < 3; i++) ribbon(brush, WITHER, i, wide, tall * 0.8f, 1.2f, age + i * 11);
+		bolts(brush, WITHER, wide * 1.1f, tall, age);
+
+		// Three skulls circle him, as many as his heads.
+		for (int i = 0; i < 3; i++) {
+			float a = age * 0.05f + i * TAU / 3;
+			float x = (float) Math.cos(a) * wide * 1.35f;
+			float z = (float) Math.sin(a) * wide * 1.35f;
+			float y = 2.2f + 0.25f * (float) Math.sin(age * 0.1f + i * 2);
+			int frame = ((int) (age / 2) + i) % 4;
+			brush.card("glow", x, y, z, 0.42f, red, 0.7f);
+			brush.card("flame", x, y + 0.24f, z, 0.17f, 0.36f, 0, frame / 4f, (frame + 1) / 4f, fire, 0.85f);
+			brush.card("skull", x, y, z, 0.24f, 0xFFF0C0, 0.95f);
+		}
+		// His crown.
+		brush.flat("ring", 4.45f, 0.8f + 0.05f * beat, 0, red, 0.9f);
+		brush.flat("sun", 4.46f, 0.85f, age * 0.05f, fire, 0.65f + 0.2f * beat);
 	}
 
 	private static void ground(AuraBrush brush, Aura aura, float wide, float age) {
